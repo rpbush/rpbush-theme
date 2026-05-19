@@ -1,0 +1,10 @@
+# macOS / editor cruft
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# any future build output
+node_modules/
+dist/

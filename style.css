@@ -1,0 +1,3964 @@
+/*
+Theme Name:   EduBlock PRO Child — rpbush
+Theme URI:    https://rpbush.com
+Template:     edublock-pro
+Description:  rpbush.com child theme. Implements the Warm German Dark direction defined in DESIGN.md at the project root.
+Author:       Ryan Bush
+Author URI:   https://rpbush.com
+Version:      1.5.68
+*/
+
+/* ============================================================================
+   Custom property mirror — gives us short, semantic names that work both in
+   theme.json output and in this stylesheet. The theme.json palette generates
+   --wp--preset--color--<slug> automatically; we expose --rp-* aliases so
+   future seasonal-accent swaps are a one-line change here.
+   ============================================================================ */
+:root {
+  --rp-canvas:          var(--wp--preset--color--canvas);
+  --rp-surface:         var(--wp--preset--color--surface);
+  --rp-surface-deep:    var(--wp--preset--color--surface-deep);
+  --rp-hairline:        var(--wp--preset--color--hairline);
+  --rp-hairline-strong: var(--wp--preset--color--hairline-strong);
+  --rp-text:            var(--wp--preset--color--text-primary);
+  --rp-text-secondary:  var(--wp--preset--color--text-secondary);
+  --rp-text-muted:      var(--wp--preset--color--text-muted);
+  --rp-accent:          var(--wp--preset--color--accent);
+  --rp-accent-active:   var(--wp--preset--color--accent-active);
+
+  --rp-font:            var(--wp--preset--font-family--inter);
+  --rp-font-mono:       var(--wp--preset--font-family--mono);
+
+  /* Header height — retained for scroll-target / anchor-offset calculations.
+     No longer used for a padding-top compensation (header is now sticky,
+     not fixed, so it stays in flow). Brand mark (~42px) + 40px padding = ~82px. */
+  --rp-header-height:   80px;
+
+  /* Site frame — the 1200px max-width applied to .wp-site-blocks so the
+     content column is capped with canvas color (#1a2129) filling gutters
+     beyond 1200px. See DESIGN.md §5, token: --rp-frame-max. */
+  --rp-frame-max:       1200px;
+}
+
+/* ============================================================================
+   Site frame — mirrors mathehilfe-online.de's pattern.
+
+   We do NOT cap .wp-site-blocks itself; the parent theme's default behavior
+   gives .wp-site-blocks an outer gutter via --wp--custom--spacing--outer,
+   and core's alignfull rule applies negative-margin breakout so alignfull
+   blocks reach the viewport edge. That gives us full-bleed bars (header,
+   footer, hero, category section backgrounds) for free.
+
+   The 1200px cap then applies on the INNER content of each section
+   (.rp-header > .wp-block-group, .rp-footer > div, .rp-hero--overlay,
+   .rp-hero, .rp-category-section, etc.) so content stays in a comfortable
+   reading-width column while the canvas color bleeds to viewport edges.
+
+   This is the pattern we converged on after iterating with mathehilfe in
+   2025 — capping .wp-site-blocks broke alignfull, broke sticky headers,
+   and forced calc-based escape hacks on every full-bleed element. Keep
+   this pattern. See feedback memory `feedback_rpbush_full_bleed_bars`.
+   ============================================================================ */
+
+/* ============================================================================
+   Globals — theme.json sets the body bg / text / font-family. We layer on the
+   things theme.json can't express cleanly: focus rings, link underline shape,
+   selection color, scrollbar, smooth long-form reading.
+   ============================================================================ */
+html {
+  color-scheme: dark;
+  /* `<html>` is the page-level scroll container — clipping body alone leaves
+     html free to scroll horizontally when alignfull bands negative-margin
+     past the viewport edge. Set on both elements for belt-and-suspenders.
+     `clip` not `hidden` because hidden creates a new BFC and breaks
+     position:sticky on .site-header. */
+  overflow-x: clip;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+::selection {
+  background: var(--rp-accent);
+  color: var(--rp-canvas);
+}
+
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--rp-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Reading column anchors get an accent underline on hover, never by default */
+.entry-content a,
+.wp-block-post-content a {
+  color: var(--rp-accent);
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 120ms ease;
+}
+.entry-content a:hover,
+.wp-block-post-content a:hover {
+  text-decoration-color: var(--rp-accent);
+}
+
+/* ============================================================================
+   Header — sticky positioning on .site-header. Spans the full viewport width
+   via parent's alignfull breakout (canvas bg color bleeds to screen edges);
+   inner .wp-block-group caps at 1200px (see "Header / footer inner content"
+   block below). Sticky stays in flow at the top of the document; no padding-
+   top compensation needed.
+
+   DESIGN.md rule: no backdrop-filter / blur directly on .site-header (it
+   creates a containing block that traps fixed-position mobile nav overlays).
+   Solid canvas background is intentional.
+   ============================================================================ */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: var(--rp-canvas);
+  border-bottom: 1px solid var(--rp-hairline);
+  transition: box-shadow 200ms ease, border-bottom-color 200ms ease;
+}
+
+/* When the page has scrolled past the threshold, deepen separation slightly.
+   Class is toggled by JS in functions.php. */
+.site-header.is-scrolled {
+  box-shadow: 0 1px 0 var(--rp-hairline-strong);
+  border-bottom-color: var(--rp-hairline-strong);
+}
+
+.rp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  text-decoration: none;
+  color: inherit;
+  line-height: 1;
+}
+.rp-brand-mark {
+  display: block;
+  height: 37px;
+  width: auto;
+  flex: 0 0 auto;
+}
+.rp-brand-text {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rp-brand-name {
+  font-family: var(--rp-font);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--rp-text);
+  letter-spacing: -0.5px;
+}
+.rp-brand-tag {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--rp-accent);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* ----------------------------------------------------------------------------
+   Header / footer inner content — cap at 1200px and center.
+
+   Both .rp-header and .rp-footer span the full viewport width (alignfull
+   negative-margin breakout from the parent theme's default rule). Their
+   direct children carry the 1200px content cap so logo/nav and footer cols
+   sit in the same 1200px column as the body sections (.rp-hero--overlay,
+   .rp-category-section, etc.) — every section's content shares identical
+   left/right edges, while their backgrounds bleed to viewport.
+   ---------------------------------------------------------------------------- */
+.rp-header > .wp-block-group,
+.rp-footer > div {
+  max-width: var(--rp-frame-max);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Navigation block in the header */
+.rp-header .wp-block-navigation {
+  --wp--style--block-gap: 32px;
+}
+.rp-header .wp-block-navigation .wp-block-navigation-item__content {
+  color: var(--rp-text);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 6px 0;
+  border-bottom: 1px solid transparent;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+.rp-header .wp-block-navigation .wp-block-navigation-item__content:hover,
+.rp-header .wp-block-navigation .current-menu-item .wp-block-navigation-item__content {
+  color: var(--rp-accent);
+  border-bottom-color: var(--rp-accent);
+}
+
+/* ----------------------------------------------------------------------------
+   Dropdown submenu panel
+   position:absolute relative to the nearest non-static ancestor, which is the
+   <li> navigation item (WP core sets position:relative on .has-child).
+   Safe — .site-header is sticky (not fixed, not transformed), so no
+   containing-block trap for this absolute child.
+   ---------------------------------------------------------------------------- */
+.rp-header .wp-block-navigation .wp-block-navigation__submenu-container {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 9999;
+  min-width: 220px;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline-strong);
+  border-top: 2px solid var(--rp-accent);
+  padding: 8px 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.40);
+  /* No border-radius — DESIGN.md square-frame rule applies to panels too */
+  border-radius: 0;
+}
+
+/* Submenu link items */
+.rp-header .wp-block-navigation__submenu-container .wp-block-navigation-item__content {
+  display: block;
+  padding: 10px 20px;
+  border-bottom: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--rp-text-secondary);
+  white-space: nowrap;
+  transition: background 80ms ease, color 80ms ease;
+}
+.rp-header .wp-block-navigation__submenu-container .wp-block-navigation-item__content:hover {
+  color: var(--rp-accent);
+  background: rgba(200, 184, 138, 0.07);
+  border-bottom: none;
+}
+
+/* Chevron / submenu toggle button — inherit color from parent */
+.rp-header .wp-block-navigation-submenu__toggle {
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* "Topics ▾" label — make the whole item feel like a single button */
+.rp-header .has-child > .wp-block-navigation-item__content {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: default; /* top-level label is not a real link */
+}
+
+/* Mobile: WP renders navigation as a hamburger overlay below 600px by default.
+   Submenu items stack vertically inside the overlay; no absolute positioning
+   needed — the overlay panel handles the containment. */
+@media (max-width: 767px) {
+  .rp-header .wp-block-navigation__submenu-container {
+    position: static;
+    box-shadow: none;
+    border: none;
+    border-top: 1px solid var(--rp-hairline);
+    padding: 0 0 0 16px;
+    background: transparent;
+  }
+  .rp-header .wp-block-navigation__submenu-container .wp-block-navigation-item__content {
+    padding: 8px 0;
+  }
+}
+
+/* Mobile nav overlay panel — the parent theme sets background-color to
+   var(--wp--preset--color--primary), but the child palette has no `primary`
+   slug, so the variable resolves to nothing and the overlay opens fully
+   transparent over the hero. Pin to canvas + text color explicitly. */
+.wp-block-navigation__responsive-container.is-menu-open {
+  background-color: var(--rp-canvas) !important;
+  color: var(--rp-text) !important;
+}
+.wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation-item__content {
+  color: var(--rp-text);
+}
+
+/* ============================================================================
+   Footer
+   ============================================================================ */
+.rp-footer {
+  font-size: 14px;
+}
+.rp-footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rp-footer-name {
+  font-family: var(--rp-font);
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--rp-text);
+}
+.rp-footer-tag { color: var(--rp-text-secondary); }
+.rp-footer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+}
+.rp-footer-copy {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--rp-text-muted);
+}
+.rp-footer-link {
+  font-family: var(--rp-font-mono);
+  font-size: 13px;
+  color: var(--rp-accent);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rp-hairline-strong);
+  padding-bottom: 1px;
+}
+.rp-footer-link:hover { border-bottom-color: var(--rp-accent); }
+
+/* ============================================================================
+   Card / tile — shared by post-list, query-loop, gallery tiles
+   Square corners (radius 0–4px) per DESIGN.md "photography is a deliberate frame"
+   ============================================================================ */
+.wp-block-post-template .wp-block-post,
+.wp-block-query .wp-block-post {
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline);
+  border-radius: 4px;
+  padding: 24px;
+  transition: border-color 120ms ease;
+}
+.wp-block-post-template .wp-block-post:hover,
+.wp-block-query .wp-block-post:hover {
+  border-color: var(--rp-accent);
+}
+.wp-block-post-featured-image img,
+.wp-block-image img {
+  border-radius: 0;
+}
+
+/* ============================================================================
+   Buttons — primary pill (theme.json sets the colors); secondary outlined variant
+   ============================================================================ */
+.wp-block-button__link {
+  border-radius: 9999px;
+  font-family: var(--rp-font);
+  font-weight: 600;
+  font-size: 15px;
+  padding: 12px 24px;
+  transition: background-color 120ms ease;
+}
+.wp-block-button.is-style-outline .wp-block-button__link {
+  background: transparent;
+  color: var(--rp-text);
+  border: 1px solid var(--rp-hairline-strong);
+}
+.wp-block-button.is-style-outline .wp-block-button__link:hover {
+  background: rgba(200, 184, 138, 0.08);
+  border-color: var(--rp-accent);
+  color: var(--rp-accent);
+}
+
+/* ============================================================================
+   Inline code / mono — for §-citations and ISO dates per DESIGN.md
+   ============================================================================ */
+:not(pre) > code {
+  font-family: var(--rp-font-mono);
+  font-size: 0.9em;
+  color: var(--rp-accent);
+  background: var(--rp-surface-deep);
+  border: 1px solid var(--rp-hairline);
+  border-radius: 4px;
+  padding: 2px 8px;
+}
+
+/* ============================================================================
+   Tables — used in bureaucratic-explainer posts (regulation comparison etc.)
+   ============================================================================ */
+.wp-block-table table,
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.wp-block-table th,
+table th {
+  text-align: left;
+  font-family: var(--rp-font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--rp-text-secondary);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rp-hairline-strong);
+}
+.wp-block-table td,
+table td {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rp-hairline);
+  vertical-align: top;
+}
+
+/* ============================================================================
+   Mobile — collapse the brand tagline to keep the header compact under 480px
+   ============================================================================ */
+@media (max-width: 480px) {
+  .rp-brand-tag { display: none; }
+  .rp-header { padding: 16px 20px !important; }
+  .rp-footer-meta { align-items: flex-start; }
+}
+
+/* ============================================================================
+   Reduced motion — respect user preference
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   Homepage — Hero section (.rp-hero--overlay)
+   Magazine-style: cinematic 21:9 image fills the 1200px frame, text anchored
+   bottom-left via position:absolute over a gradient scrim.
+   No border-radius on photo (DESIGN.md square-frame rule).
+   No backdrop-filter (DESIGN.md ban — containing-block trap).
+   ============================================================================ */
+
+/* Outer wrapper: escape the FSE constrained-layout content column so the hero
+   bleeds to the full 1200px frame width. The alignfull <section> is full width
+   but its wp:html child is constrained to contentSize (68ch). We use a
+   calc-based negative margin trick, mirroring how .rp-category-section handles
+   the same problem via max-width: var(--rp-frame-max).
+   The site's root padding (var(--wp--preset--spacing--70) = 24px) is removed
+   via margin overrides; the hero image itself carries no gutter. */
+.rp-hero--overlay {
+  padding: 0;
+  /* Cap at 1200px and center within the alignfull section. The section
+     itself bleeds to 100vw via parent alignfull breakout, providing the
+     canvas-color edge-to-edge on wide viewports. */
+  max-width: var(--rp-frame-max);
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* The figure acts as the positioning context for the caption overlay */
+.rp-hero-frame {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  overflow: hidden;
+  /* Cinematic 21:9 — preserves drama while fitting within 1200px frame */
+  aspect-ratio: 21 / 9;
+}
+
+/* Gradient scrim: dark at the bottom-left, transparent at the top-right.
+   Uses a solid-stop gradient so we get full control without blur.
+   Diagonal sweep ensures the image reads well in the upper-right quadrant. */
+.rp-hero-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to top,
+      rgba(15, 20, 25, 0.88) 0%,
+      rgba(15, 20, 25, 0.55) 35%,
+      rgba(15, 20, 25, 0.15) 60%,
+      rgba(15, 20, 25, 0.00) 100%
+    ),
+    linear-gradient(
+      to right,
+      rgba(15, 20, 25, 0.35) 0%,
+      rgba(15, 20, 25, 0.00) 55%
+    );
+  pointer-events: none;
+}
+
+/* Hero photograph: fills the frame, object-fit cover for consistent crop */
+.rp-hero-photograph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  border-radius: 0;
+  margin: 0;
+}
+
+/* Caption block: anchored bottom-left, z-index above the scrim */
+.rp-hero-caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  padding: 0 48px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 700px;
+}
+
+.rp-hero-kicker {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--rp-accent);
+  /* Vertical rule accent on the left — magazine convention */
+  padding-left: 14px;
+  border-left: 2px solid var(--rp-accent);
+  line-height: 1.4;
+}
+
+.rp-hero-headline {
+  font-family: var(--rp-font);
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -2.5px;
+  color: var(--wp--preset--color--text-primary);
+  margin: 0;
+  max-width: 16ch;
+  /* Warm near-white on a dark scrim — contrast is well above 4.5:1 */
+}
+
+.rp-hero-subhead {
+  font-family: var(--rp-font);
+  font-size: 16px;
+  line-height: 1.55;
+  color: rgba(245, 243, 240, 0.80);
+  max-width: 52ch;
+  margin: 0;
+}
+
+/* ---- Mobile: collapse to stacked layout below 767px ---- */
+@media (max-width: 767px) {
+  /* Frame: switch to natural image aspect ratio rather than 21:9 crop,
+     which is too short on a portrait screen. */
+  .rp-hero-frame {
+    aspect-ratio: 4 / 3;
+  }
+
+  /* Tighten the gradient so it covers the narrower image bottom */
+  .rp-hero-frame::after {
+    background:
+      linear-gradient(
+        to top,
+        rgba(15, 20, 25, 0.92) 0%,
+        rgba(15, 20, 25, 0.60) 40%,
+        rgba(15, 20, 25, 0.20) 70%,
+        rgba(15, 20, 25, 0.00) 100%
+      );
+  }
+
+  .rp-hero-caption {
+    padding: 0 20px 28px;
+    gap: 12px;
+    max-width: 100%;
+  }
+
+  .rp-hero-headline {
+    font-size: 36px;
+    letter-spacing: -1.5px;
+    max-width: 20ch;
+  }
+
+  .rp-hero-subhead {
+    font-size: 14px;
+    line-height: 1.50;
+  }
+}
+
+/* ============================================================================
+   Homepage — Category tile grid (.rp-category-grid)
+   ============================================================================ */
+.rp-category-section {
+  padding: 64px 30px;
+  max-width: var(--rp-frame-max);
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.rp-section-heading {
+  font-family: var(--rp-font);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.20;
+  letter-spacing: -0.5px;
+  color: var(--rp-text);
+  margin: 0 0 32px 0;
+}
+
+.rp-category-grid {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.rp-category-tile {
+  flex: 1 1 calc(25% - 18px);
+  min-width: 240px;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline);
+  border-radius: 4px;
+  padding: 32px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 120ms ease;
+  text-decoration: none;
+}
+
+.rp-category-tile:hover {
+  border-color: var(--rp-accent);
+}
+
+.rp-category-tile-title {
+  font-family: var(--rp-font);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.30;
+  letter-spacing: -0.25px;
+  color: var(--rp-text);
+  margin: 0;
+}
+
+.rp-category-tile-body {
+  font-family: var(--rp-font);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--rp-text-secondary);
+  margin: 0;
+  flex: 1;
+}
+
+.rp-category-tile-link {
+  font-family: var(--rp-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rp-accent);
+  text-decoration: none;
+  letter-spacing: 0;
+  margin-top: auto;
+}
+
+.rp-category-tile-link:hover {
+  color: var(--rp-accent-active);
+}
+
+/* Tile image — sits before any padding, edge-to-edge of the card.
+   Portrait 4:5 aspect preserved via object-fit cover.
+   Radius 0–4px per DESIGN.md square-frame rule; 4px at top to match card
+   border-radius, 0 at bottom (content abuts image). */
+.rp-category-tile .rp-tile-image {
+  margin: 0 !important;
+  line-height: 0;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+
+.rp-category-tile .rp-tile-image img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 0;
+}
+
+/* Tile now uses no-padding on the card itself; inner content gets its own
+   32px padding. The card's existing padding:32px is overridden here. */
+.rp-category-tile:has(.rp-tile-image) {
+  padding: 0;
+}
+
+.rp-tile-content {
+  padding: 24px 32px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.rp-tile-content-noimage {
+  padding: 32px;
+  position: relative;
+}
+
+.rp-tile-content-noimage::before {
+  content: "";
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/5;
+  margin: -32px -32px 16px;
+  width: calc(100% + 64px);
+  border-radius: 4px 4px 0 0;
+  background:
+    radial-gradient(at 30% 20%, rgba(200, 184, 138, 0.18), transparent 55%),
+    radial-gradient(at 70% 80%, rgba(200, 184, 138, 0.10), transparent 50%),
+    linear-gradient(135deg, rgba(26, 33, 41, 0.4), rgba(26, 33, 41, 0.85));
+  background-color: var(--rp-surface-deep);
+}
+
+@media (max-width: 767px) {
+  .rp-category-grid {
+    flex-direction: column;
+  }
+  .rp-category-tile {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .rp-category-section {
+    padding: 48px 20px;
+  }
+}
+
+/* ============================================================================
+   Homepage — Latest from the journal (post grid section heading)
+   ============================================================================ */
+.rp-journal-section {
+  padding: 64px 30px;
+  max-width: var(--rp-frame-max);
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.rp-journal-section .rp-section-heading {
+  margin-bottom: 32px;
+}
+
+/* Post tiles inside the query loop — featured image butts to top edge */
+.rp-post-grid .wp-block-post {
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline);
+  border-radius: 4px;
+  overflow: hidden;
+  padding: 0;
+  transition: border-color 120ms ease;
+}
+
+.rp-post-grid .wp-block-post:hover {
+  border-color: var(--rp-accent);
+}
+
+.rp-post-grid .wp-block-post-featured-image {
+  margin: 0;
+}
+
+.rp-post-grid .wp-block-post-featured-image img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  display: block;
+  border-radius: 0;
+}
+
+.rp-post-grid-meta {
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rp-post-grid .wp-block-post-title {
+  font-family: var(--rp-font);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--rp-text);
+  margin: 0;
+}
+
+.rp-post-grid .wp-block-post-title a {
+  color: var(--rp-text);
+  text-decoration: none;
+}
+
+.rp-post-grid .wp-block-post-title a:hover {
+  color: var(--rp-accent);
+}
+
+.rp-post-grid .wp-block-post-date {
+  font-family: var(--rp-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rp-text-muted);
+}
+
+/* No-results state */
+.rp-query-no-results {
+  font-family: var(--rp-font);
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--rp-text-secondary);
+}
+
+.rp-query-no-results a {
+  color: var(--rp-accent);
+}
+
+@media (max-width: 767px) {
+  .rp-journal-section {
+    padding: 48px 20px;
+  }
+}
+
+/* ============================================================================
+   Homepage — Voice & register strip (.rp-voice-strip)
+   ============================================================================ */
+.rp-voice-strip {
+  padding: 32px 30px;
+  text-align: center;
+  border-top: 1px solid var(--rp-hairline);
+  border-bottom: 1px solid var(--rp-hairline);
+  background: var(--rp-canvas);
+}
+
+.rp-voice-strip-text {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--rp-text-muted);
+  margin: 0;
+}
+
+/* ============================================================================
+   Homepage — Connect callout (.rp-connect)
+   ============================================================================ */
+.rp-connect {
+  padding: 64px 30px 96px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  background: var(--rp-canvas);
+}
+
+.rp-connect-heading {
+  font-family: var(--rp-font);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.20;
+  letter-spacing: -0.5px;
+  color: var(--rp-text);
+  margin: 0;
+}
+
+.rp-connect-body {
+  font-family: var(--rp-font);
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--rp-text-secondary);
+  max-width: 60ch;
+  margin: 0;
+}
+
+.rp-connect-cta {
+  display: inline-block;
+  background: transparent;
+  color: var(--rp-text);
+  border: 1px solid var(--rp-hairline-strong);
+  font-family: var(--rp-font);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 12px 24px;
+  border-radius: 9999px;
+  text-decoration: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.rp-connect-cta:hover {
+  background: rgba(200, 184, 138, 0.08);
+  border-color: var(--rp-accent);
+  color: var(--rp-accent);
+}
+
+@media (max-width: 767px) {
+  .rp-connect {
+    padding: 48px 20px 64px;
+  }
+}
+
+/* ============================================================================
+   Homepage — Seasonal edition sections (.rp-dispatch / .rp-featured /
+                                          .rp-photo-essay / .rp-nav-strip /
+                                          .rp-recent-grid)
+   Edition 01 — Spring 2026 · Heimat in the KMC.
+   See memory: project_rpbush_homepage_ia_seasonal_long_scroll
+   ============================================================================ */
+
+/* Shared edition label — small-caps mono kicker used by all section headers */
+.rp-dispatch-label,
+.rp-featured-label,
+.rp-photo-essay-label,
+.rp-nav-strip-label,
+.rp-recent-label {
+  display: block;
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--rp-accent);
+  margin-bottom: 16px;
+}
+
+/* ---------- Dispatch (one-line note from this edition) ------------------- */
+.rp-dispatch {
+  max-width: var(--rp-frame-max);
+  margin: 0 auto;
+  padding: 64px 30px 32px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.rp-dispatch-body {
+  font-family: var(--rp-font-serif, Georgia, "Times New Roman", serif);
+  font-size: 22px;
+  line-height: 1.55;
+  font-style: italic;
+  color: var(--rp-text);
+  margin: 0 0 16px 0;
+  max-width: 64ch;
+}
+
+.rp-dispatch-signature {
+  display: block;
+  font-family: var(--rp-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  color: var(--rp-text-muted);
+}
+
+@media (max-width: 767px) {
+  .rp-dispatch {
+    padding: 48px 20px 24px;
+  }
+  .rp-dispatch-body {
+    font-size: 19px;
+  }
+}
+
+/* ---------- Featured this edition (single large card) -------------------- */
+.rp-featured {
+  max-width: var(--rp-frame-max);
+  margin: 0 auto;
+  padding: 32px 30px 64px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.rp-featured-card {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 0;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline);
+  border-radius: 4px;
+  overflow: hidden;
+  text-decoration: none;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.rp-featured-card:hover {
+  border-color: var(--rp-accent);
+}
+
+.rp-featured-image {
+  position: relative;
+  overflow: hidden;
+  background: var(--rp-surface-deep);
+  aspect-ratio: 3 / 2;
+}
+
+.rp-featured-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 320ms ease;
+}
+
+.rp-featured-card:hover .rp-featured-image img {
+  transform: scale(1.02);
+}
+
+.rp-featured-body {
+  padding: 48px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  justify-content: center;
+}
+
+.rp-featured-kicker {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--rp-text-muted);
+}
+
+.rp-featured-title {
+  font-family: var(--rp-font);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.20;
+  letter-spacing: -0.5px;
+  color: var(--rp-text);
+  margin: 0;
+}
+
+.rp-featured-dek {
+  font-family: var(--rp-font);
+  font-size: 16px;
+  line-height: 1.60;
+  color: var(--rp-text-secondary);
+  margin: 0;
+  max-width: 48ch;
+}
+
+.rp-featured-cta {
+  font-family: var(--rp-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--rp-accent);
+  margin-top: 8px;
+}
+
+@media (max-width: 900px) {
+  .rp-featured-card {
+    grid-template-columns: 1fr;
+  }
+  .rp-featured-body {
+    padding: 32px 24px;
+  }
+  .rp-featured-title {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 767px) {
+  .rp-featured {
+    padding: 24px 20px 48px;
+  }
+}
+
+/* ---------- Photo essay (3-image strip + caption) ------------------------ */
+.rp-photo-essay {
+  max-width: var(--rp-frame-max);
+  margin: 0 auto;
+  padding: 64px 30px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.rp-photo-essay-header {
+  margin-bottom: 32px;
+}
+
+.rp-photo-essay-title {
+  font-family: var(--rp-font);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.20;
+  letter-spacing: -0.5px;
+  color: var(--rp-text);
+  margin: 0;
+}
+
+.rp-photo-essay-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.rp-photo-essay-frame {
+  margin: 0;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--rp-surface-deep);
+  border-radius: 2px;
+}
+
+.rp-photo-essay-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* v1.5.67 — caption + credit footer aligns to the 3-col image grid
+   (2fr caption under cols 1+2, 1fr credit under col 3). Symmetric on
+   desktop; stacks on mobile. Closes the "orphan column" under col 3. */
+.rp-photo-essay-footer {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.rp-photo-essay-caption {
+  font-family: var(--rp-font);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--rp-text-secondary);
+  margin: 0;
+  max-width: 64ch;
+}
+
+.rp-photo-essay-credit {
+  font-family: var(--rp-font);
+  padding-left: 4px;
+}
+
+.rp-photo-essay-credit-label {
+  display: block;
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--rp-accent);
+  margin-bottom: 8px;
+}
+
+.rp-photo-essay-credit-name {
+  display: block;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-style: italic;
+  color: var(--rp-text);
+  margin-bottom: 10px;
+}
+
+.rp-photo-essay-credit-meta {
+  display: block;
+  font-family: var(--rp-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.3px;
+  color: var(--rp-text-secondary);
+}
+
+@media (max-width: 767px) {
+  .rp-photo-essay {
+    padding: 48px 20px;
+  }
+  .rp-photo-essay-strip {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .rp-photo-essay-frame {
+    aspect-ratio: 3 / 2;
+  }
+  .rp-photo-essay-footer {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .rp-photo-essay-credit { padding-left: 0; }
+}
+
+/* ---------- Quiet category nav strip ------------------------------------- */
+.rp-nav-strip {
+  max-width: var(--rp-frame-max);
+  margin: 0 auto;
+  padding: 48px 30px;
+  box-sizing: border-box;
+  width: 100%;
+  border-top: 1px solid var(--rp-hairline);
+  border-bottom: 1px solid var(--rp-hairline);
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.rp-nav-strip-label {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--rp-text-muted);
+  margin-bottom: 0;
+}
+
+.rp-nav-strip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.rp-nav-strip-list a {
+  font-family: var(--rp-font);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--rp-text);
+  text-decoration: none;
+  transition: color 120ms ease;
+  border-bottom: 1px solid transparent;
+  padding-bottom: 2px;
+}
+
+.rp-nav-strip-list a:hover {
+  color: var(--rp-accent);
+  border-bottom-color: var(--rp-accent);
+}
+
+@media (max-width: 767px) {
+  .rp-nav-strip {
+    padding: 32px 20px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .rp-nav-strip-list {
+    gap: 16px 20px;
+  }
+}
+
+/* ---------- Recent (3 post grid, smaller than journal-section) ----------- */
+.rp-recent-section {
+  max-width: var(--rp-frame-max);
+  margin: 64px auto 0;
+  padding: 0 30px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.rp-recent-grid {
+  max-width: var(--rp-frame-max);
+  margin: 24px auto 64px;
+  padding: 0 30px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* v1.5.67 — recent grid magazine cards.
+   Each card is a 4:3 hero image with a bottom-gradient overlay carrying
+   the category kicker + post title. Replaces the prior small icon-card
+   layout. Also forces the inner post-template ul to span full frame
+   width (WP's per-block container hash otherwise left-clusters it). */
+
+/* Span full frame width — override WP's is-layout-constrained on the
+   post-template ul that was pinning width to the content-size token. */
+.rp-recent-grid .wp-block-post-template {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The <li class="wp-block-post"> is no longer the visual card — the inner
+   .rp-recent-card group is. Strip the old chrome. */
+.rp-recent-grid .wp-block-post {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  display: block;
+  overflow: visible;
+}
+
+/* Magazine card — image fills, overlay on bottom edge */
+.rp-recent-grid .rp-recent-card {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--rp-surface-deep);
+  display: block;
+  transition: transform 200ms ease;
+}
+
+.rp-recent-grid .rp-recent-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Featured image absolutely fills the card */
+.rp-recent-grid .wp-block-post-featured-image {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  background: var(--rp-surface-deep);
+}
+
+.rp-recent-grid .wp-block-post-featured-image a,
+.rp-recent-grid .wp-block-post-featured-image img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+/* Overlay sits on bottom edge with dark gradient fade */
+.rp-recent-grid .rp-recent-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 56px 22px 22px;
+  background: linear-gradient(
+    to top,
+    rgba(15, 18, 24, 0.92) 0%,
+    rgba(15, 18, 24, 0.70) 40%,
+    rgba(15, 18, 24, 0.00) 100%
+  );
+  z-index: 2;
+  pointer-events: none;  /* let clicks pass to the underlying image link */
+}
+.rp-recent-grid .rp-recent-overlay a {
+  pointer-events: auto;  /* but the title link itself stays clickable */
+}
+
+.rp-recent-grid .rp-recent-kicker {
+  font-family: var(--rp-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+  margin: 0 0 6px 0;
+}
+.rp-recent-grid .rp-recent-kicker a {
+  color: inherit;
+  text-decoration: none;
+}
+.rp-recent-grid .rp-recent-kicker a:hover {
+  color: var(--rp-accent);
+}
+
+.rp-recent-grid .wp-block-post-title {
+  font-family: var(--rp-font);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.25px;
+  margin: 0;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+.rp-recent-grid .wp-block-post-title a {
+  color: #ffffff;
+  text-decoration: none;
+}
+.rp-recent-grid .wp-block-post-title a:hover {
+  color: var(--rp-accent);
+}
+
+@media (max-width: 767px) {
+  .rp-recent-section {
+    margin: 48px auto 0;
+    padding: 0 20px;
+  }
+  .rp-recent-grid {
+    margin: 16px auto 48px;
+    padding: 0 20px;
+  }
+  .rp-recent-grid .wp-block-post-template {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .rp-recent-grid .rp-recent-card {
+    aspect-ratio: 16 / 10;
+  }
+  .rp-recent-grid .wp-block-post-title {
+    font-size: 22px;
+  }
+}
+
+/* ============================================================================
+   3-column footer (.rp-footer — expanded layout)
+   Overrides the existing 2-column footer CSS above.
+   ============================================================================ */
+.rp-footer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px;
+  margin-bottom: 32px;
+}
+
+.rp-footer-col-heading {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--rp-text-muted);
+  margin: 0 0 16px 0;
+}
+
+.rp-footer-link-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rp-footer-link-list a {
+  font-family: var(--rp-font);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--rp-text-secondary);
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.rp-footer-link-list a:hover {
+  color: var(--rp-accent);
+}
+
+.rp-footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 24px;
+  border-top: 1px solid var(--rp-hairline-strong);
+}
+
+.rp-footer-bottom a {
+  color: var(--rp-text-secondary);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 120ms ease, border-bottom-color 120ms ease;
+}
+.rp-footer-bottom a:hover {
+  color: var(--rp-accent);
+  border-bottom-color: var(--rp-accent);
+}
+
+/* Tablet: 2-col (col 3 wraps) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .rp-footer-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 32px;
+  }
+}
+
+/* Mobile: 1-col, 32px gap */
+@media (max-width: 767px) {
+  .rp-footer-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .rp-footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+/* ============================================================================
+   Anchor offset — sticky header compensation.
+   The sticky .site-header is ~80px tall; without scroll-margin-top the browser
+   scrolls the heading flush to the top of the viewport, hiding it beneath the
+   header. This rule applies to every H2/H3 that the ToC auto-generates an id
+   on, as well as any manually authored anchor targets.
+   ============================================================================ */
+body.single-post .entry-content h2[id],
+body.single-post .wp-block-post-content h2[id],
+body.single-post .entry-content h3[id],
+body.single-post .wp-block-post-content h3[id] {
+  scroll-margin-top: calc(var(--rp-header-height) + 24px);
+}
+
+/* ============================================================================
+   Auto Table of Contents — .rp-toc
+   Disclosure (<details>/<summary>) design: collapsed by default, full list on
+   click. Styled to match the Warm German Dark direction: surface-level card,
+   sandstone accent on the toggle and item hover, mono labels, hairline border.
+
+   Design decisions:
+   - No gutter / sidebar: rpbush has no multi-column single-post template;
+     gutter ToC would require major template surgery. Inline disclosure is
+     equally useful and retroactively works on every existing post.
+   - Collapsed by default: bureaucratic posts can be 2 000+ words; opening the
+     ToC by default would push the lede text out of the initial viewport.
+     sessionStorage (functions.php) remembers the open state within the session.
+   - border-left accent line on each item — magazine convention, echoes the
+     .rp-hero-kicker vertical rule. Active/hover shifts line to accent color.
+   - Max-width 640px so the ToC doesn't awkwardly span the full content column
+     on wide screens; it reads as a contained widget.
+   ============================================================================ */
+.rp-toc {
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline-strong);
+  border-left: 3px solid var(--rp-accent);
+  border-radius: 4px;
+  margin: 28px 0 36px 0;
+  max-width: 640px;
+  /* Prevent the details element from inheriting body font-size changes */
+  font-family: var(--rp-font);
+  font-size: 15px;
+}
+
+/* Toggle bar ---------------------------------------------------------------- */
+.rp-toc-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  cursor: pointer;
+  list-style: none; /* Remove default disclosure triangle in some browsers */
+  user-select: none;
+  gap: 8px;
+}
+
+/* Remove native <summary> marker across browsers */
+.rp-toc-toggle::-webkit-details-marker { display: none; }
+.rp-toc-toggle::marker { display: none; }
+
+.rp-toc-label {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--rp-accent);
+}
+
+.rp-toc-count {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--rp-text-muted);
+  margin-right: auto;
+  padding-left: 10px;
+}
+
+/* Chevron indicator — CSS-only, rotates 90° when open */
+.rp-toc-toggle::after {
+  content: '›';
+  font-size: 18px;
+  line-height: 1;
+  color: var(--rp-text-muted);
+  transition: transform 160ms ease, color 160ms ease;
+  display: inline-block;
+  transform: rotate(0deg);
+}
+
+.rp-toc[open] > .rp-toc-toggle::after {
+  transform: rotate(90deg);
+  color: var(--rp-accent);
+}
+
+/* Nav container ------------------------------------------------------------ */
+.rp-toc-nav {
+  padding: 0 20px 16px 20px;
+  border-top: 1px solid var(--rp-hairline);
+}
+
+/* Top-level list ----------------------------------------------------------- */
+.rp-toc-list {
+  list-style: none;
+  margin: 12px 0 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  counter-reset: rp-toc-counter;
+}
+
+/* Each item — border-left treatment, accent on hover ----------------------- */
+.rp-toc-item {
+  position: relative;
+}
+
+.rp-toc-item a {
+  display: block;
+  padding: 6px 10px 6px 14px;
+  color: var(--rp-text-secondary);
+  text-decoration: none;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 500;
+  border-left: 2px solid var(--rp-hairline-strong);
+  transition: color 100ms ease, border-left-color 100ms ease, background 100ms ease;
+  border-radius: 0 2px 2px 0;
+}
+
+.rp-toc-item a:hover {
+  color: var(--rp-accent);
+  border-left-color: var(--rp-accent);
+  background: rgba(200, 184, 138, 0.06);
+  text-decoration: none;
+}
+
+/* H3 sub-items — indented, slightly smaller -------------------------------- */
+.rp-toc-sublist {
+  list-style: none;
+  margin: 2px 0 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rp-toc-h3 a {
+  padding-left: 28px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--rp-text-muted);
+  border-left-color: var(--rp-hairline);
+}
+
+.rp-toc-h3 a:hover {
+  color: var(--rp-accent);
+  border-left-color: var(--rp-accent);
+}
+
+/* Mobile: full width, slightly tighter padding ----------------------------- */
+@media (max-width: 767px) {
+  .rp-toc {
+    max-width: 100%;
+    margin: 20px 0 28px 0;
+  }
+  .rp-toc-toggle {
+    padding: 12px 16px;
+  }
+  .rp-toc-nav {
+    padding: 0 16px 14px 16px;
+  }
+  .rp-toc-item a {
+    font-size: 14px;
+    padding: 7px 10px 7px 14px;
+  }
+}
+
+/* ============================================================================
+   Mobile-collapsible disclosure (wp:html details with data-collapse-mobile)
+   Used by long verbatim regulation blockquotes (BMF / TrZollV / IRS pubs)
+   to render expanded on desktop and collapsed on mobile.
+   The `open` attribute is set in markup so desktop shows everything by default;
+   this rule overrides the open behavior on mobile via CSS-only display:none.
+   ============================================================================ */
+@media (max-width: 767px) {
+  details[data-collapse-mobile="true"][open] > :not(summary) {
+    display: none;
+  }
+  details[data-collapse-mobile="true"] > summary {
+    cursor: pointer;
+  }
+  details[data-collapse-mobile="true"][open] > summary::after {
+    content: " (tap to expand)";
+    font-size: 0.875em;
+    color: var(--rp-text-secondary, #6b7280);
+    font-weight: normal;
+  }
+}
+
+/* ============================================================================
+   Category-hero — rendered above the term description on category archives
+   ============================================================================
+   Wired by `rpbush_render_category_hero` in functions.php which prepends a
+   <figure class="rp-category-hero"> to the term description when the term
+   has `rpbush_category_hero` meta set to a valid attachment ID.
+
+   Layout: full-width-bleed within the constrained content column, hero
+   aspect, no caption (description follows in normal flow).
+*/
+.rp-category-hero {
+  margin: 0 0 2rem 0;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  background: #1a2129;
+}
+
+.rp-category-hero__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  object-position: center;
+}
+
+@media (max-width: 767px) {
+  .rp-category-hero {
+    margin-bottom: 1.25rem;
+    border-radius: 4px;
+  }
+  .rp-category-hero__img {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+/* ============================================================================
+   Single post — split-hero layout (v1.5.14)
+
+   Replaces the parent edublock-pro single.html (which used a 33/66 sidebar
+   pattern with no hero treatment, producing a narrow content column and a
+   double-title rendering when the block-writer emitted a wp:cover with an H2
+   inside post_content). Pattern ported from mathehilfe-online.de single.html,
+   brand-adapted for the warm German dark palette.
+
+   Three bands stacked, all alignfull:
+     .rp-single-hero       — surface-deep band, columns: text 58% | image 42%
+     .rp-single-body-band  — canvas band, 68ch reading column, 1100px wide
+     .rp-single-related    — surface band, 3-up post grid
+   ============================================================================ */
+.rp-single-hero {
+  /* Bottom hairline for visual separation from body band, matches header. */
+  border-bottom: 1px solid var(--rp-hairline);
+}
+
+.rp-single-hero-grid {
+  margin: 0 auto;
+  max-width: 1200px;
+  gap: clamp(24px, 4vw, 56px);
+}
+
+.rp-single-hero-text .rp-single-eyebrow,
+.rp-single-hero-text .rp-single-eyebrow a {
+  color: var(--rp-accent);
+  text-decoration: none;
+}
+
+.rp-single-hero-text .rp-single-eyebrow a:hover {
+  color: var(--rp-accent-active);
+}
+
+.rp-single-title {
+  /* Tight letter-spacing on the larger display size for editorial weight. */
+  letter-spacing: -0.01em;
+  /* Fluid font-size: 32px on narrow viewports → 56px (display preset) at
+     ≥ 1280px. The clamp keeps short titles big and long titles readable
+     without a hard breakpoint. Line-height 1.2 reads better than 1.15 at
+     the smaller end of the range where the title wraps to more lines. */
+  font-size: clamp(32px, 2.5vw + 1.25rem, 56px) !important;
+  line-height: 1.2 !important;
+}
+
+.rp-single-meta {
+  gap: 12px;
+  align-items: baseline;
+  margin-top: 8px;
+}
+
+.rp-single-meta p,
+.rp-single-meta .wp-block-post-author-name,
+.rp-single-meta .wp-block-post-date {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.rp-single-meta-sep {
+  opacity: 0.6;
+}
+
+/* Top-byline author link — dotted underline */
+.rp-single-author a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px dotted rgba(200, 184, 138, 0.5);
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.rp-single-author a:hover,
+.rp-single-author a:focus {
+  color: var(--rp-accent, #c8b88a);
+  border-bottom-color: var(--rp-accent, #c8b88a);
+}
+
+/* ============================================================================
+   About-the-Author card — bottom of body band, trust-signal block
+   ============================================================================ */
+.rp-author-card {
+  max-width: 880px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.rp-author-card-grid {
+  gap: 24px;
+  margin: 0;
+}
+
+.rp-author-card-avatar {
+  flex-grow: 0 !important;
+}
+
+.rp-author-card-avatar .wp-block-avatar img,
+.rp-author-card-avatar .wp-block-avatar .avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: block;
+  border: 2px solid rgba(200, 184, 138, 0.4);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.rp-author-card-name a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.rp-author-card-name a:hover,
+.rp-author-card-name a:focus {
+  color: var(--rp-accent, #c8b88a);
+  border-bottom-color: var(--rp-accent, #c8b88a);
+}
+
+.rp-author-card-bio {
+  max-width: 60ch;
+}
+
+/* Mobile: stack vertically, avatar above text */
+@media (max-width: 600px) {
+  .rp-author-card {
+    padding: 24px !important;
+  }
+  .rp-author-card-grid {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .rp-author-card-avatar {
+    flex-basis: auto !important;
+  }
+  .rp-author-card-avatar .wp-block-avatar img,
+  .rp-author-card-avatar .wp-block-avatar .avatar {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+.rp-single-thumbnail img,
+.rp-single-thumbnail .wp-block-post-featured-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Mobile: stack columns; image below title. */
+@media (max-width: 767px) {
+  .rp-single-hero-grid {
+    gap: 24px;
+  }
+  .rp-single-hero-text,
+  .rp-single-hero-image {
+    flex-basis: 100% !important;
+    width: 100%;
+  }
+  .rp-single-thumbnail img {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+/* ============================================================================
+   Single post — body band typography
+
+   The post content lives inside .rp-single-body-band. The contentSize is 68ch
+   (~640px @ 17px), which is a comfortable reading width. wideSize is 1100px
+   for alignwide images, tables, and figures that legitimately want to break
+   out wider than the reading column.
+   ============================================================================ */
+.rp-single-body-band {
+  color: var(--rp-text);
+}
+
+.rp-single-content {
+  /* Inherit from theme.json layout config; explicit max-width as a fallback. */
+  margin-left: auto;
+  margin-right: auto;
+  counter-reset: h2-section;   /* v1.5.52 — restarts H2 numbering at 01 per post */
+}
+
+/* ============================================================================
+   Issue 2 fix — suppress duplicate hero cover in post body.
+   The blog pipeline (block-writer) emits a wp:cover.alignwide as the first
+   block in post_content using the same image already shown in the hero band.
+   This rule hides that specific pattern: an alignwide wp-block-cover that is
+   the FIRST direct child of the post content area.
+   Scope is deliberately tight:
+     - Only the FIRST child (":first-child" + adjacent sibling check)
+     - Only ".alignwide" — intentional in-body section breaks use no-align or
+       "aligncenter", so they are NOT suppressed.
+   If a future post intentionally starts with a full-width cover as a design
+   choice (not a duplicate), remove the alignwide class from that block in
+   post_content to opt out of this suppression. */
+.rp-single-content > .wp-block-cover.alignwide:first-child {
+  display: none;
+}
+   /* ========================================================================== */
+
+/* Reading-rhythm overrides — the parent theme's spacing is too tight for
+   a long-form reading column. Pull paragraphs apart, give H2 sections a
+   clear breathing margin above. */
+.rp-single-content p {
+  margin: 0 0 1.1em 0;
+  line-height: 1.7;
+  font-size: 17px;
+}
+
+.rp-single-content > .wp-block-heading,
+.rp-single-content .wp-block-heading {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--rp-text);
+}
+
+.rp-single-content h2.wp-block-heading {
+  margin-top: 3.6em;
+  margin-bottom: 0.6em;
+  line-height: 1.25;
+  /* v1.5.52 — style-23 H2: sandstone-tinted block with 3px left accent bar
+     and an auto-numbered mono prefix in sandstone. Picked from page 529
+     H2 Style Picker. */
+  background: rgba(200, 184, 138, 0.10);
+  padding: 0.55em 0.85em;
+  border-left: 3px solid var(--rp-accent);
+  /* Long German compound nouns (Zulassungsbescheinigung,
+     Truppenzollverordnung, Anhängerführerschein) must be allowed to break
+     mid-word at mobile widths or they overflow the viewport. */
+  overflow-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
+}
+
+.rp-single-content h2.wp-block-heading::before {
+  counter-increment: h2-section;
+  content: counter(h2-section, decimal-leading-zero) "  ";
+  font-family: var(--rp-font-mono);
+  font-weight: 400;
+  color: var(--rp-accent);
+  font-size: 0.6em;
+  letter-spacing: 0.05em;
+  vertical-align: 0.25em;
+}
+
+.rp-single-content h3.wp-block-heading {
+  margin-top: 1.8em;
+  margin-bottom: 0.5em;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
+}
+
+.rp-single-content h2.wp-block-heading:first-child,
+.rp-single-content h3.wp-block-heading:first-child {
+  margin-top: 0;
+}
+
+/* Lists: more vertical breathing room, sandstone bullets. */
+.rp-single-content ul,
+.rp-single-content ol {
+  margin: 0 0 1.4em 0;
+  padding-left: 1.6em;
+}
+
+.rp-single-content ul li,
+.rp-single-content ol li {
+  margin-bottom: 0.5em;
+  line-height: 1.65;
+}
+
+.rp-single-content ul li::marker {
+  color: var(--rp-accent);
+}
+
+.rp-single-content ol li::marker {
+  color: var(--rp-accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Links inside body content. */
+.rp-single-content a {
+  color: var(--rp-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(200, 184, 138, 0.4);
+  transition: color 120ms, text-decoration-color 120ms;
+}
+
+.rp-single-content a:hover {
+  color: var(--rp-accent-active);
+  text-decoration-color: var(--rp-accent-active);
+}
+
+/* Inline code and pre. */
+.rp-single-content code {
+  font-family: var(--rp-font-mono);
+  font-size: 0.92em;
+  background: rgba(200, 184, 138, 0.10);
+  color: var(--rp-text);
+  padding: 0.12em 0.38em;
+  border-radius: 4px;
+  border: 1px solid rgba(200, 184, 138, 0.18);
+}
+
+.rp-single-content pre {
+  background: var(--rp-surface-deep);
+  border: 1px solid var(--rp-hairline);
+  border-radius: 6px;
+  padding: 16px 20px;
+  overflow-x: auto;
+  margin: 1.4em 0;
+}
+
+.rp-single-content pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--rp-text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Blockquotes — sparingly used now (Stage 2.5 rewriter caps to ≤1 per H2).
+   When present, treat them as evidentiary inserts: thin sandstone left rule,
+   slightly recessed surface, mono cite. */
+.rp-single-content blockquote.wp-block-quote {
+  margin: 1.6em 0;
+  padding: 16px 20px 16px 22px;
+  border-left: 3px solid var(--rp-accent);
+  background: rgba(38, 46, 56, 0.5);
+  border-radius: 0 6px 6px 0;
+  font-style: normal;
+}
+
+.rp-single-content blockquote.wp-block-quote p {
+  margin: 0 0 0.6em 0;
+  line-height: 1.6;
+  color: var(--rp-text);
+}
+
+.rp-single-content blockquote.wp-block-quote p:last-child {
+  margin-bottom: 0;
+}
+
+.rp-single-content blockquote.wp-block-quote cite {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--rp-font-mono);
+  font-size: 13px;
+  font-style: normal;
+  color: var(--rp-text-muted);
+  letter-spacing: 0.02em;
+}
+
+/* Pull-quote — kept for occasional editorial emphasis. */
+.rp-single-content .wp-block-pullquote {
+  margin: 2em -10px;
+  padding: 28px 24px;
+  border-top: 2px solid var(--rp-accent);
+  border-bottom: 2px solid var(--rp-accent);
+  background: transparent;
+  text-align: center;
+}
+
+.rp-single-content .wp-block-pullquote blockquote {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-style: italic;
+  font-size: 22px;
+  line-height: 1.45;
+  color: var(--rp-text);
+}
+
+.rp-single-content .wp-block-pullquote cite {
+  display: block;
+  margin-top: 14px;
+  font-style: normal;
+  font-size: 13px;
+}
+
+/* Tables — clean dark theme treatment. */
+.rp-single-content figure.wp-block-table,
+.rp-single-content .wp-block-table {
+  margin: 1.6em 0;
+  overflow-x: auto;
+}
+
+.rp-single-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15.5px;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.rp-single-content table th,
+.rp-single-content table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--rp-hairline);
+  line-height: 1.5;
+  vertical-align: top;
+}
+
+.rp-single-content table thead th {
+  background: var(--rp-surface-deep);
+  color: var(--rp-text);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--rp-hairline-strong);
+}
+
+.rp-single-content table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.rp-single-content figure.wp-block-table figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--rp-text-muted);
+  font-style: italic;
+}
+
+/* Images — rounded, breakout sizing. */
+.rp-single-content figure.wp-block-image img,
+.rp-single-content .wp-block-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.rp-single-content figure.wp-block-image,
+.rp-single-content .wp-block-image {
+  margin: 1.8em 0;
+}
+
+.rp-single-content figure.wp-block-image figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--rp-text-muted);
+  font-style: italic;
+  text-align: center;
+}
+
+/* Inline-styled callout groups (existing pattern: cream bg, sandstone left
+   border) keep their inline colors; add minor adjustments only. */
+.rp-single-content .wp-block-group[style*="#f5efe2"],
+.rp-single-content .wp-block-group[style*="#fff3cd"] {
+  border-radius: 6px;
+  margin: 1.6em 0;
+}
+
+/* Tags strip below content. */
+.rp-single-tags {
+  margin-top: 3em;
+  padding-top: 1.5em;
+  border-top: 1px solid var(--rp-hairline);
+  gap: 8px;
+  font-size: 14px;
+}
+
+.rp-single-tags .wp-block-post-terms a {
+  color: var(--rp-text-muted);
+  text-decoration: none;
+  padding: 4px 10px;
+  border: 1px solid var(--rp-hairline);
+  border-radius: 999px;
+  margin-right: 6px;
+  font-size: 13px;
+  transition: color 120ms, border-color 120ms;
+}
+
+.rp-single-tags .wp-block-post-terms a:hover {
+  color: var(--rp-accent);
+  border-color: var(--rp-accent);
+}
+
+/* ============================================================================
+   Related-posts band — mirrors archive grid card pattern.
+   ============================================================================ */
+.rp-single-related {
+  /* Surface bg gives a subtle vertical step from canvas body. */
+}
+
+.rp-related-heading {
+  letter-spacing: -0.005em;
+}
+
+.rp-related-grid {
+  gap: 32px;
+}
+
+.rp-related-card {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+
+.rp-related-card .wp-block-post-featured-image,
+.rp-related-card .rp-related-card-image {
+  margin-bottom: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.rp-related-card .wp-block-post-featured-image img,
+.rp-related-card .rp-related-card-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  transition: transform 240ms ease;
+}
+
+.rp-related-card:hover .wp-block-post-featured-image img,
+.rp-related-card:hover .rp-related-card-image img {
+  transform: scale(1.02);
+}
+
+.rp-related-card .wp-block-post-title a,
+.rp-related-card-title a {
+  color: var(--rp-text);
+  text-decoration: none;
+}
+
+.rp-related-card:hover .wp-block-post-title a,
+.rp-related-card:hover .rp-related-card-title a {
+  color: var(--rp-accent);
+}
+
+.rp-related-card-eyebrow,
+.rp-related-card-eyebrow a {
+  color: var(--rp-accent);
+  text-decoration: none;
+}
+
+@media (max-width: 767px) {
+  .rp-related-grid {
+    grid-template-columns: 1fr !important;
+    gap: 28px;
+  }
+}
+
+/* ============================================================================
+   Archive (category / tag / date) and search and index — shared card pattern
+   ============================================================================ */
+.rp-archive-header,
+.rp-search-header,
+.rp-index-header {
+  border-bottom: 1px solid var(--rp-hairline);
+}
+
+.rp-archive-title,
+.rp-search-title {
+  letter-spacing: -0.01em;
+}
+
+.rp-archive-description,
+.rp-archive-description p {
+  color: var(--rp-text-secondary);
+  font-size: 17px;
+  line-height: 1.65;
+  max-width: 70ch;
+}
+
+.rp-archive-grid,
+.rp-search-grid,
+.rp-index-body .wp-block-query .wp-block-post-template {
+  gap: 36px;
+}
+
+.rp-archive-card {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+
+.rp-archive-card .wp-block-post-featured-image,
+.rp-archive-card-image {
+  margin-bottom: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.rp-archive-card .wp-block-post-featured-image img,
+.rp-archive-card-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  transition: transform 240ms ease;
+}
+
+.rp-archive-card:hover .wp-block-post-featured-image img,
+.rp-archive-card:hover .rp-archive-card-image img {
+  transform: scale(1.02);
+}
+
+.rp-archive-card .wp-block-post-title a,
+.rp-archive-card-title a {
+  color: var(--rp-text);
+  text-decoration: none;
+}
+
+.rp-archive-card:hover .wp-block-post-title a,
+.rp-archive-card:hover .rp-archive-card-title a {
+  color: var(--rp-accent);
+}
+
+.rp-archive-card-excerpt,
+.rp-archive-card-excerpt p {
+  color: var(--rp-text-secondary);
+  font-size: 14.5px;
+  line-height: 1.55;
+  margin: 0 0 0.6em 0;
+}
+
+.rp-archive-card-eyebrow,
+.rp-archive-card-eyebrow a {
+  color: var(--rp-accent);
+  text-decoration: none;
+}
+
+.rp-archive-card-date {
+  color: var(--rp-text-muted);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+/* Pagination row. */
+.rp-archive-pagination,
+.rp-search-body .wp-block-query-pagination,
+.rp-index-body .wp-block-query-pagination {
+  gap: 8px;
+  margin-top: 48px;
+  font-family: var(--rp-font-mono);
+  font-size: 14px;
+}
+
+.rp-archive-pagination a,
+.rp-archive-pagination .wp-block-query-pagination-numbers .page-numbers,
+.rp-search-body .wp-block-query-pagination a,
+.rp-search-body .wp-block-query-pagination .page-numbers,
+.rp-index-body .wp-block-query-pagination a,
+.rp-index-body .wp-block-query-pagination .page-numbers {
+  color: var(--rp-text-secondary);
+  text-decoration: none;
+  padding: 6px 12px;
+  border: 1px solid var(--rp-hairline);
+  border-radius: 4px;
+  transition: color 120ms, border-color 120ms, background 120ms;
+}
+
+.rp-archive-pagination a:hover,
+.rp-search-body .wp-block-query-pagination a:hover,
+.rp-index-body .wp-block-query-pagination a:hover {
+  color: var(--rp-accent);
+  border-color: var(--rp-accent);
+}
+
+.rp-archive-pagination .page-numbers.current,
+.rp-search-body .wp-block-query-pagination .page-numbers.current,
+.rp-index-body .wp-block-query-pagination .page-numbers.current {
+  color: var(--rp-canvas);
+  background: var(--rp-accent);
+  border-color: var(--rp-accent);
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .rp-archive-grid,
+  .rp-search-grid,
+  .rp-index-body .wp-block-query .wp-block-post-template {
+    grid-template-columns: 1fr !important;
+    gap: 28px;
+  }
+}
+
+/* ============================================================================
+   404 — minimal not-found
+   ============================================================================ */
+.rp-not-found {
+  text-align: center;
+}
+
+.rp-not-found .wp-block-search {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* Dark-mode search input across all search surfaces (search-header band,
+   404 page, and any other rp-* container with a search block). The block
+   library defaults to light input chrome, which reads as a foreign element
+   on the dark canvas. */
+.rp-search-header .wp-block-search__input,
+.rp-search-form .wp-block-search__input,
+.rp-not-found .wp-block-search__input,
+.rp-not-found-search .wp-block-search__input {
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline);
+  color: var(--rp-text);
+  padding: 12px 16px;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+.rp-search-header .wp-block-search__input::placeholder,
+.rp-search-form .wp-block-search__input::placeholder,
+.rp-not-found .wp-block-search__input::placeholder,
+.rp-not-found-search .wp-block-search__input::placeholder {
+  color: var(--rp-text-muted);
+}
+
+.rp-search-header .wp-block-search__input:focus,
+.rp-search-form .wp-block-search__input:focus,
+.rp-not-found .wp-block-search__input:focus,
+.rp-not-found-search .wp-block-search__input:focus {
+  border-color: var(--rp-accent);
+  outline: 2px solid rgba(200, 184, 138, 0.3);
+  outline-offset: 0;
+}
+
+.rp-search-header .wp-block-search__button,
+.rp-search-form .wp-block-search__button,
+.rp-not-found .wp-block-search__button,
+.rp-not-found-search .wp-block-search__button {
+  background: var(--rp-accent);
+  color: var(--rp-canvas);
+  border: none;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.rp-search-header .wp-block-search__button:hover,
+.rp-search-form .wp-block-search__button:hover,
+.rp-not-found .wp-block-search__button:hover,
+.rp-not-found-search .wp-block-search__button:hover {
+  background: var(--rp-accent-active);
+}
+
+/* The button-inside variant wraps input + button in a flex container; the
+   wrapper itself needs the same dark surface so a thin light strip doesn't
+   show between the input and the rounded form border. */
+.rp-search-header .wp-block-search__inside-wrapper,
+.rp-search-form .wp-block-search__inside-wrapper,
+.rp-not-found .wp-block-search__inside-wrapper,
+.rp-not-found-search .wp-block-search__inside-wrapper {
+  background: var(--rp-surface);
+  border-radius: 6px;
+}
+
+/* ============================================================================
+   Page (static) — minimal title band + content
+   ============================================================================ */
+.rp-page-header {
+  border-bottom: 1px solid var(--rp-hairline);
+}
+
+.rp-page-title {
+  letter-spacing: -0.01em;
+  max-width: 880px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.rp-page-content {
+  /* Inherit body-band rules; same paragraph rhythm as single posts. */
+}
+
+.rp-page-content p {
+  margin: 0 0 1.1em 0;
+  line-height: 1.7;
+  font-size: 17px;
+}
+
+.rp-page-content h2.wp-block-heading {
+  margin-top: 2em;
+  margin-bottom: 0.5em;
+  font-weight: 600;
+}
+
+.rp-page-content h3.wp-block-heading {
+  margin-top: 1.6em;
+  margin-bottom: 0.4em;
+  font-weight: 600;
+}
+
+.rp-page-content a {
+  color: var(--rp-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(200, 184, 138, 0.4);
+}
+
+.rp-page-content a:hover {
+  color: var(--rp-accent-active);
+  text-decoration-color: var(--rp-accent-active);
+}
+
+/* ============================================================================
+   v1.5.15 — alignment fix.
+
+   Body band content now uses contentSize:"1200px" (was 68ch) so the band's
+   inner-content frame aligns left+right with header / footer at 1200px on
+   desktop, and uses the parent theme's outer padding on tablet/mobile. Within
+   that 1200px frame, prose elements (p, ul, ol, h2, h3, callout groups,
+   blockquote) cap at ~72ch so reading line-length stays comfortable. Wide
+   blocks (alignwide, alignfull, tables, images, the Sources list) break out
+   to the full 1200px frame.
+
+   This is the rule the site's theme guidance now codifies (see
+   memory: feedback_rpbush_alignment_1200_frame.md): header, body, and
+   footer left+right edges align at 1200px on desktop; on tablet/mobile they
+   share the same horizontal padding via the parent theme's outer rule.
+   Inline horizontal padding on alignfull bands is prohibited because it
+   double-pads relative to the header.
+   ============================================================================ */
+
+/* Prose elements: cap reading column width and center within the 1200px frame.
+   Block selectors are listed explicitly so we don't accidentally constrain
+   alignwide / alignfull / table / image figure / the Sources list, all of which
+   legitimately fill the frame.
+
+   IMPORTANT: must use px, not ch, for the max-width value.
+   The `ch` unit is relative to the advance width of the "0" glyph of the
+   *current element's* font. Paragraphs use 17px/400-weight Inter; headings use
+   28px/600-weight Inter. The same "72ch" declaration resolves to ~792px on a <p>
+   but ~1109-1152px on an <h2> — making headings nearly full-width while body
+   text sits at ~800px. This is exactly the "disconnected" feeling Ryan reported:
+   text column at 800px, headings at ~1150px, wide images at 1200px.
+
+   Using 1000px for all prose ensures headings and body text agree on the same
+   reading column (~95 effective chars at 17px body, high-end comfortable width),
+   while alignwide images "break out" cleanly to the full 1200px frame.
+   At 1920px viewport the prose sits with ~100px gutter each side between text
+   edge and the 1200px image edge; alignwide images have ~360px gutter each side.
+
+   WP's constrained-layout system generates `.wp-container-*` rules that set
+   max-width:1200px on all non-aligned children. Our explicit `!important` with
+   higher specificity overrides those for prose. The margin auto pair centers the
+   1000px column within the 1200px band (100px gutter each side at desktop). */
+.wp-block-post-content.rp-single-content > p,
+.wp-block-post-content.rp-single-content > ul:not(.rp-sources-list):not(.alignwide):not(.alignfull),
+.wp-block-post-content.rp-single-content > ol:not(.rp-sources-list):not(.alignwide):not(.alignfull),
+.wp-block-post-content.rp-single-content > h3.wp-block-heading:not(.alignwide):not(.alignfull),
+.wp-block-post-content.rp-single-content > h4.wp-block-heading:not(.alignwide):not(.alignfull),
+.wp-block-post-content.rp-single-content > .wp-block-group:not(.alignwide):not(.alignfull),
+.wp-block-post-content.rp-single-content > blockquote.wp-block-quote:not(.alignwide):not(.alignfull) {
+  max-width: 1000px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* v1.5.53 — H2 section labels widen to alignwide (1200px) so they frame
+   their section images flush left+right. H2 is pulled out of the 1000px
+   prose rule above and given the full-frame treatment: max-width 1200px,
+   flush margins (same as alignwide images). The sandstone-block visual
+   treatment from v1.5.52 (background, border-left, padding, ::before
+   counter) is unchanged — only the width is affected.
+   On mobile (<768px) let it collapse to single-column like everything else. */
+.wp-block-post-content.rp-single-content > h2.wp-block-heading:not(.alignwide):not(.alignfull) {
+  max-width: 1200px !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+@media (max-width: 767px) {
+  .wp-block-post-content.rp-single-content > h2.wp-block-heading:not(.alignwide):not(.alignfull) {
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+/* Wide blocks fill the 1200px frame, also flush-left. */
+.rp-single-content > .alignwide,
+.rp-single-content > figure.wp-block-table,
+.rp-single-content > figure.wp-block-image,
+.rp-single-content > figure.wp-block-image.alignwide,
+.rp-single-content > .wp-block-pullquote,
+.rp-single-content > ol.rp-sources-list {
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+/* Outer padding on alignfull bands — matches the header / footer outer
+   padding so left+right edges align at every viewport.
+
+   The math: an alignfull block uses negative-margin breakout that pulls the
+   block 30px past the wp-site-blocks padding edge (i.e., to the viewport
+   edge). To bring the inner content back to the same column as the header
+   (which sits inside wp-site-blocks's padding), we need to add the same
+   padding the parent uses PLUS the breakout offset (30px). The result is
+   inner content that aligns with the header at every viewport.
+
+   At desktop ≥ 1200px, the layout's max-width:1200px on inner content
+   auto-centers within the (now padded) band, which still anchors at the
+   header column.
+
+   The 30px breakout constant comes from the parent edublock-pro theme's
+   alignfull rule. If the parent theme is upgraded and that constant
+   changes, this calc needs to be revisited. */
+.wp-site-blocks .rp-single-hero,
+.wp-site-blocks .rp-single-body-band,
+.wp-site-blocks .rp-single-related,
+.wp-site-blocks .rp-archive-header,
+.wp-site-blocks .rp-archive-body,
+.wp-site-blocks .rp-search-header,
+.wp-site-blocks .rp-search-body,
+.wp-site-blocks .rp-page-header,
+.wp-site-blocks .rp-page-body-band,
+.wp-site-blocks .rp-index-header,
+.wp-site-blocks .rp-index-body,
+.wp-site-blocks .rp-not-found {
+  /* These bands sit inside main.site-content which is itself alignfull and
+     has already consumed the .wp-site-blocks negative-margin breakout.
+     Selector is prefixed with .wp-site-blocks to match parent theme's
+     .wp-site-blocks .alignfull rule specificity 0,2,0 — child stylesheet
+     loads later so it wins on equal-specificity cascade order. */
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: 30px !important;
+  padding-right: 30px !important;
+}
+
+@media (max-width: 480px) {
+  .wp-site-blocks .rp-single-hero,
+  .wp-site-blocks .rp-single-body-band,
+  .wp-site-blocks .rp-single-related,
+  .wp-site-blocks .rp-archive-header,
+  .wp-site-blocks .rp-archive-body,
+  .wp-site-blocks .rp-search-header,
+  .wp-site-blocks .rp-search-body,
+  .wp-site-blocks .rp-page-header,
+  .wp-site-blocks .rp-page-body-band,
+  .wp-site-blocks .rp-index-header,
+  .wp-site-blocks .rp-index-body,
+  .wp-site-blocks .rp-not-found {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+}
+
+/* The Sources list (footnote references) is a structural element, not a
+   reading paragraph — let it span the full 1200px frame so the URLs don't
+   wrap awkwardly. */
+.rp-sources-list,
+ol.rp-sources-list,
+.rp-single-content ol.rp-sources-list {
+  max-width: 100%;
+  font-size: 14.5px;
+  line-height: 1.6;
+  padding-left: 1.4em;
+}
+
+.rp-sources-list li,
+ol.rp-sources-list li {
+  margin-bottom: 0.55em;
+  color: var(--rp-text-secondary);
+}
+
+.rp-sources-list li a,
+ol.rp-sources-list li a {
+  color: var(--rp-accent);
+  word-break: break-word;
+}
+
+.rp-sources-list li::marker,
+ol.rp-sources-list li::marker {
+  color: var(--rp-accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Footnote ref superscripts in body — make them clearly clickable. */
+.rp-single-content sup a[href^="#fn-"] {
+  color: var(--rp-accent);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.78em;
+  padding: 0 2px;
+}
+
+.rp-single-content sup a[href^="#fn-"]:hover {
+  color: var(--rp-accent-active);
+  text-decoration: underline;
+}
+
+/* Blockquote contrast — bump to a clearly elevated surface so the load-
+   bearing quote stands out from canvas. The previous half-opacity surface
+   was too subtle; this is the version that stays readable on lower-contrast
+   monitors. Border thicker, type slightly larger, italic OFF (legal text
+   shouldn't be italic). */
+.rp-single-content blockquote.wp-block-quote {
+  margin: 1.8em 0;
+  padding: 20px 24px 20px 26px;
+  border-left: 4px solid var(--rp-accent);
+  background: var(--rp-surface);
+  border-radius: 0 8px 8px 0;
+  font-style: normal;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+
+.rp-single-content blockquote.wp-block-quote p {
+  margin: 0 0 0.7em 0;
+  line-height: 1.65;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--rp-text);
+}
+
+.rp-single-content blockquote.wp-block-quote p:last-child {
+  margin-bottom: 0;
+}
+
+.rp-single-content blockquote.wp-block-quote cite {
+  display: block;
+  margin-top: 12px;
+  font-family: var(--rp-font-mono);
+  font-size: 13px;
+  font-style: normal;
+  color: var(--rp-text-secondary);
+  letter-spacing: 0.02em;
+}
+
+/* "As of <Month YYYY>:" callout groups inside body. Drafters emit these with
+   inline mathehilfe-legacy cream backgrounds (#fff3cd / #f5efe2). For the
+   rpbush dark theme we override the inline background to a sandstone-tinted
+   elevated surface and add a sandstone left rule, so the callout signal
+   reads on dark canvas without flipping text color. Constrained to 72ch
+   so the band aligns with the prose column above and below. */
+.rp-single-content > .wp-block-group.has-background:not(.alignwide):not(.alignfull),
+.rp-single-content > .wp-block-group[style*="#fff3cd"],
+.rp-single-content > .wp-block-group[style*="#f5efe2"],
+.rp-single-content > .wp-block-group.rp-disclaimer {
+  max-width: 72ch;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 16px 20px;
+  border-radius: 0 6px 6px 0;
+  border-left: 3px solid var(--rp-accent);
+  background-color: rgba(200, 184, 138, 0.10) !important;
+  color: var(--rp-text);
+}
+
+.rp-single-content > .wp-block-group[style*="#fff3cd"] p,
+.rp-single-content > .wp-block-group[style*="#f5efe2"] p,
+.rp-single-content > .wp-block-group.rp-disclaimer p,
+.rp-single-content > .wp-block-group.has-background:not(.alignwide):not(.alignfull) p {
+  color: var(--rp-text);
+}
+
+/* Misconception/correction comparison block — used in the "Common
+   misconceptions" section. Side-by-side error vs correct, on canvas. */
+.rp-misconception-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 1.4em 0;
+  max-width: 100%;
+  list-style: none;
+  padding-left: 0;
+}
+
+.rp-misconception-list li.rp-misconception-item {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  background: var(--rp-surface);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--rp-hairline);
+}
+
+.rp-misconception-list .rp-misconception-wrong,
+.rp-misconception-list .rp-misconception-right {
+  padding: 18px 22px;
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+
+.rp-misconception-list .rp-misconception-wrong {
+  background: rgba(196, 120, 99, 0.10);
+  border-right: 1px solid var(--rp-hairline);
+  color: var(--rp-text-secondary);
+}
+
+.rp-misconception-list .rp-misconception-wrong::before {
+  content: "Commonly said:";
+  display: block;
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rp-danger, #c47863);
+  margin-bottom: 6px;
+}
+
+.rp-misconception-list .rp-misconception-right {
+  background: rgba(125, 167, 116, 0.10);
+  color: var(--rp-text);
+}
+
+.rp-misconception-list .rp-misconception-right::before {
+  content: "Actually:";
+  display: block;
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rp-success, #7da774);
+  margin-bottom: 6px;
+}
+
+@media (max-width: 767px) {
+  .rp-misconception-list li.rp-misconception-item {
+    grid-template-columns: 1fr;
+  }
+  .rp-misconception-list .rp-misconception-wrong {
+    border-right: none;
+    border-bottom: 1px solid var(--rp-hairline);
+  }
+}
+
+/* ============================================================================
+   Misconceptions accordion — JS-enhanced state (details/summary).
+
+   After rp-misconceptions.js runs, the <ul>/<li> structure is replaced with
+   a <div.rp-misconception-list> containing <details.rp-misconception-details>
+   elements. These rules style the accordion state.
+
+   The original <ul><li> rules above remain intact as the no-JS fallback —
+   if JS is blocked the side-by-side grid renders all items fully expanded.
+
+   Also supports content authored directly as <details> (future pipeline
+   output) via the "details.rp-misconception-details" selectors.
+   ============================================================================ */
+
+/* Container: switch from list to stack when JS-enhanced */
+div.rp-misconception-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 1.4em 0;
+  max-width: 100%;
+  list-style: none;
+  padding-left: 0;
+}
+
+/* Each accordion item */
+.rp-misconception-details {
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-hairline);
+  border-radius: 8px;
+  overflow: hidden;
+  /* No transition on the details element itself; we animate the body below */
+}
+
+/* Summary = the myth/wrong-belief row — always visible */
+.rp-misconception-details > summary.rp-misconception-wrong {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 20px;
+  cursor: pointer;
+  list-style: none; /* Firefox */
+  -webkit-appearance: none; /* Safari */
+  user-select: none;
+  background: rgba(196, 120, 99, 0.10);
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--rp-text-secondary);
+  border-bottom: none; /* collapsed: no bottom border — open state adds one */
+  transition: background 120ms ease;
+  /* Prevent the ::before label from the original no-JS rule from doubling */
+}
+
+/* Remove the ::marker default disclosure triangle across browsers */
+.rp-misconception-details > summary.rp-misconception-wrong::-webkit-details-marker {
+  display: none;
+}
+.rp-misconception-details > summary.rp-misconception-wrong::marker {
+  content: '';
+}
+
+/* Toggle chevron indicator via the injected .rp-misconception-toggle span */
+.rp-misconception-details > summary.rp-misconception-wrong .rp-misconception-toggle {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px; /* optical alignment with first text line */
+  border: 1px solid rgba(196, 120, 99, 0.4);
+  border-radius: 4px;
+  text-align: center;
+  line-height: 16px;
+  font-size: 11px;
+  color: var(--rp-danger, #c47863);
+  transition: transform 150ms ease, background 120ms ease;
+}
+.rp-misconception-details > summary.rp-misconception-wrong .rp-misconception-toggle::before {
+  content: "▸";
+}
+
+/* Open state: rotate chevron, show border-bottom separator */
+.rp-misconception-details[open] > summary.rp-misconception-wrong {
+  border-bottom: 1px solid var(--rp-hairline);
+  background: rgba(196, 120, 99, 0.14);
+}
+.rp-misconception-details[open] > summary.rp-misconception-wrong .rp-misconception-toggle {
+  transform: rotate(90deg);
+  background: rgba(196, 120, 99, 0.12);
+}
+
+/* Hover state on summary */
+.rp-misconception-details > summary.rp-misconception-wrong:hover {
+  background: rgba(196, 120, 99, 0.16);
+}
+
+/* Focus ring for keyboard navigation */
+.rp-misconception-details > summary.rp-misconception-wrong:focus-visible {
+  outline: 2px solid var(--rp-accent);
+  outline-offset: -2px;
+  border-radius: 0;
+}
+
+/* "Commonly said:" label — re-inject it in the JS-enhanced summary via ::before
+   only when the toggle span is present (i.e. JS ran). We scope this tightly. */
+.rp-misconception-details > summary.rp-misconception-wrong .rp-misconception-toggle ~ *:first-of-type::before,
+.rp-misconception-details > summary.rp-misconception-wrong > :not(.rp-misconception-toggle):first-child::before {
+  /* intentionally empty — the original .rp-misconception-wrong::before rule
+     in the no-JS block fires correctly; we don't need to duplicate it here.
+     But we do need to prevent it firing INSIDE the summary since the toggle
+     span precedes the text, which changes the first-child calculation.
+     Override via display:none on the summary's ::before. */
+}
+
+/* Correct: suppress the ::before "Commonly said:" from the no-JS rule
+   when inside a <summary> (the label is implied by the accordion pattern). */
+.rp-misconception-details > summary.rp-misconception-wrong::before {
+  display: none;
+}
+
+/* Correction body — hidden when collapsed, visible when [open] */
+.rp-misconception-details > .rp-misconception-right {
+  padding: 18px 20px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  background: rgba(125, 167, 116, 0.10);
+  color: var(--rp-text);
+  /* Smooth reveal via max-height transition. The max-height value is generous
+     (1000px) to handle long corrections; the animation still looks smooth
+     because we also transition opacity. */
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 250ms ease, opacity 200ms ease, padding 200ms ease;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.rp-misconception-details[open] > .rp-misconception-right {
+  max-height: 1000px;
+  opacity: 1;
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+/* "Actually:" label inside correction body */
+.rp-misconception-details > .rp-misconception-right::before {
+  content: "Actually:";
+  display: block;
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rp-success, #7da774);
+  margin-bottom: 6px;
+}
+
+/* Mobile */
+@media (max-width: 767px) {
+  .rp-misconception-details > summary.rp-misconception-wrong {
+    padding: 14px 16px;
+  }
+  .rp-misconception-details > .rp-misconception-right {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .rp-misconception-details[open] > .rp-misconception-right {
+    padding: 14px 16px;
+  }
+}
+
+/* Pricing comparison table — used in the tax-comparison section. Three
+   columns: item / commissary (USD + EUR conversion) / Globus (EUR). Keeps
+   the existing wp:table styling but sized for richer content. */
+.rp-single-content figure.wp-block-table.rp-price-compare table {
+  font-size: 14.5px;
+}
+
+.rp-single-content figure.wp-block-table.rp-price-compare th,
+.rp-single-content figure.wp-block-table.rp-price-compare td {
+  padding: 10px 12px;
+}
+
+.rp-single-content figure.wp-block-table.rp-price-compare td.rp-price-num {
+  font-family: var(--rp-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   Day-trip-guide register — series-nav strip
+   Block-writer emits <nav class="rp-series-nav"> as the first element of
+   post_content for any post with _blog_pipeline_series_slug post-meta.
+   ============================================================================ */
+
+.rp-series-nav {
+  margin: 0 0 2rem 0;
+  padding: 1rem 1.25rem;
+  background: rgba(200, 184, 138, 0.06);
+  border-left: 3px solid var(--rp-accent, #c8b88a);
+  border-radius: 4px;
+}
+
+.rp-series-nav-kicker {
+  margin: 0 0 0.75rem 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--rp-accent, #c8b88a);
+  line-height: 1.2;
+}
+
+.rp-series-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rp-series-nav-item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rp-series-nav-item a,
+.rp-series-nav-item.is-current,
+.rp-series-nav-item.is-coming-soon {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.rp-series-nav-item a {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--rp-text, #d7dbe0);
+  border: 1px solid rgba(200, 184, 138, 0.18);
+}
+
+.rp-series-nav-item a:hover,
+.rp-series-nav-item a:focus-visible {
+  background: rgba(200, 184, 138, 0.12);
+  color: #ffffff;
+  border-color: rgba(200, 184, 138, 0.4);
+}
+
+.rp-series-nav-item.is-current {
+  background: var(--rp-accent, #c8b88a);
+  color: var(--rp-canvas, #1a2129);
+  font-weight: 600;
+  border: 1px solid var(--rp-accent, #c8b88a);
+}
+
+.rp-series-nav-item.is-coming-soon {
+  background: transparent;
+  color: rgba(215, 219, 224, 0.45);
+  border: 1px dashed rgba(200, 184, 138, 0.25);
+  font-style: italic;
+}
+
+.rp-series-nav-position {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  opacity: 0.7;
+  font-size: 0.8125rem;
+}
+
+.rp-series-nav-item.is-current .rp-series-nav-position {
+  opacity: 1;
+}
+
+.rp-series-nav-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 24ch;
+}
+
+@media (max-width: 600px) {
+  .rp-series-nav-list {
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+  .rp-series-nav-item {
+    width: 100%;
+  }
+  .rp-series-nav-item a,
+  .rp-series-nav-item.is-current,
+  .rp-series-nav-item.is-coming-soon {
+    border-radius: 6px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .rp-series-nav-title {
+    max-width: none;
+    white-space: normal;
+  }
+}
+
+/* ============================================================================
+   Day-trip-guide register — visit-at-a-glance card
+   Block-writer wraps the visit table in <div class="wp-block-group rp-visit-card">.
+   ============================================================================ */
+
+.rp-visit-card {
+  margin: 1.5rem 0 2.5rem 0;
+  padding: 1.25rem 1.5rem;
+  background: rgba(200, 184, 138, 0.04);
+  border: 1px solid rgba(200, 184, 138, 0.22);
+  border-radius: 8px;
+}
+
+.rp-visit-card .wp-block-table {
+  margin: 0;
+}
+
+.rp-visit-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.rp-visit-card tbody tr {
+  border-bottom: 1px solid rgba(200, 184, 138, 0.1);
+}
+
+.rp-visit-card tbody tr:last-child {
+  border-bottom: none;
+}
+
+.rp-visit-card th,
+.rp-visit-card td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+  border: none;
+}
+
+.rp-visit-card th {
+  width: 30%;
+  color: var(--rp-accent, #c8b88a);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rp-visit-card td {
+  color: var(--rp-text, #e7eaee);
+}
+
+@media (max-width: 600px) {
+  .rp-visit-card {
+    padding: 1rem 1.125rem;
+  }
+  .rp-visit-card th,
+  .rp-visit-card td {
+    display: block;
+    width: 100%;
+    padding: 0.125rem 0;
+  }
+  .rp-visit-card th {
+    padding-top: 0.5rem;
+  }
+  .rp-visit-card tbody tr {
+    padding: 0.375rem 0;
+  }
+}
+
+/* ============================================================================
+   Day-trip-guide register — Komoot tour embed (deferred, ships ready)
+   Pattern at /opt/homelab-agents/rpbush/specs/embeds/komoot.md
+   ============================================================================ */
+
+.rp-komoot-embed {
+  margin: 1.5rem 0;
+}
+
+.rp-komoot-embed iframe {
+  display: block;
+  width: 100%;
+  border: 1px solid rgba(200, 184, 138, 0.18);
+  border-radius: 6px;
+}
+
+.rp-komoot-embed figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  color: rgba(215, 219, 224, 0.7);
+  font-style: italic;
+}
+
+.rp-komoot-embed figcaption a {
+  color: var(--rp-accent, #c8b88a);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* AI-reference image marker (day-trip-guide pre-visit lifecycle) */
+.rp-photo-reference {
+  position: relative;
+}
+
+.rp-photo-reference::after {
+  content: "AI reference — pending site visit";
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: rgba(26, 33, 41, 0.85);
+  color: #c8b88a;
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ============================================================================
+   v1.5.39 — Day-trip-guide travel disclaimer card (.rp-travel-disclaimer).
+
+   Block-writer emits:
+     <div class="wp-block-group rp-travel-disclaimer">
+       <p class="rp-travel-disclaimer-label"><strong>Before you go</strong></p>
+       <p class="rp-soft-disclaimer" style="font-style:italic;font-weight:400">…</p>
+     </div>
+
+   WP renders wp-block-group with is-layout-constrained which injects max-width
+   and margin:auto on every direct child via .wp-container-* rules. This causes
+   the label and body paragraph to appear at different horizontal positions inside
+   the card (label falls at left edge of the 1000px prose column; body paragraph
+   gets re-centered inside the card's narrower width). Override all constrained-
+   layout auto-margins on inner elements so both paragraphs share the same left
+   edge — flush against the card's left padding.
+
+   Design intent: a left-accent "heads up" note — clearly bounded from the
+   gallery above, but lighter and more sidebar-y than the structured
+   .rp-visit-card table treatment. Subtle sandstone wash gives it object feel
+   without competing with .rp-visit-card's stronger tint. Card is constrained to
+   800px so it reads as an aside rather than a full-width content band.
+   ============================================================================ */
+
+/* Card shell — constrained aside, sandstone wash + left-accent border. */
+.rp-travel-disclaimer {
+  max-width: 800px;
+  margin-top: 2.5rem;     /* visual break from gallery above */
+  margin-bottom: 1.5rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 1rem 1.25rem 1rem 1.375rem;
+  border-left: 3px solid var(--rp-accent, #c8b88a);
+  border-top: 1px solid rgba(200, 184, 138, 0.22);
+  border-bottom: 1px solid rgba(200, 184, 138, 0.22);
+  border-right: 1px solid rgba(200, 184, 138, 0.08);
+  border-radius: 0 3px 3px 0;
+  background: rgba(200, 184, 138, 0.045);   /* very subtle sandstone wash */
+}
+
+/* Override WP is-layout-constrained auto-centering on every inner element.
+   Without this, .wp-container-* sets max-width + margin:auto on each <p>,
+   causing the label and body to appear at different left offsets. */
+.rp-travel-disclaimer p,
+.rp-travel-disclaimer .rp-travel-disclaimer-label,
+.rp-travel-disclaimer .rp-soft-disclaimer {
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  text-align: left !important;
+}
+
+/* Eyebrow: "ⓘ BEFORE YOU GO" — info character via ::before for visual anchor. */
+.rp-travel-disclaimer-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0 0 0.5rem 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rp-accent, #c8b88a);
+  line-height: 1.3;
+  opacity: 0.9;
+}
+
+.rp-travel-disclaimer-label::before {
+  content: "ⓘ";
+  font-size: 0.95rem;        /* slightly larger than the caps text */
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.8;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+/* Body copy: slightly smaller than prose, muted, italic (set inline by block-writer). */
+.rp-travel-disclaimer .rp-soft-disclaimer {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--rp-text-muted, rgba(215, 219, 224, 0.65));
+}
+
+@media (max-width: 600px) {
+  .rp-travel-disclaimer {
+    max-width: none;          /* full width on mobile — card already has l-r padding */
+    margin-top: 2rem;
+    padding: 0.875rem 1rem 0.875rem 1.125rem;
+  }
+}
+
+/* ============================================================================
+   v1.5.35 — Portrait image height cap (desktop).
+
+   After the v1.5.34 prose-column fix capped content at 780px wide, portrait
+   images (taller than wide) render at 780px × up to ~1690px on desktop —
+   nearly filling 1.5 viewports. This rule caps rendered height to 75vh on
+   desktop. Landscape images already cap at ~780px wide (≤585px tall at 4:3,
+   ≤438px at 16:9), so this constraint rarely fires on them.
+
+   Gallery images are explicitly excluded — wp-block-gallery (has-nested-images)
+   manages its own multi-column sizing via flexbox/grid and must not be
+   constrained by a per-image height cap.
+
+   The featured-image in the hero band (.rp-single-thumbnail img) is NOT
+   affected — it lives outside .wp-block-post-content entirely.
+
+   The one-off .rp-portrait-inline escape hatch on post 402 is not removed;
+   its inline style="width:480px" takes precedence over width:auto here, and
+   a 480px-wide portrait never reaches 75vh in height, so the two rules
+   coexist without conflict. The class can be deprecated in a future cleanup.
+   ============================================================================ */
+@media (min-width: 768px) {
+  .wp-block-post-content .wp-block-image:not(.wp-block-gallery .wp-block-image) img {
+    max-height: 75vh;
+    width: auto;
+    height: auto;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* ============================================================================
+   v1.5.41 — .rp-visit-gallery justified-rows layout (replaces masonry).
+
+   WP Core Gallery block renders .wp-block-gallery.has-nested-images with
+   display:flex by default and equal-height cropping. The v1.5.40 CSS-columns
+   masonry approach fixed portrait cropping but produced extreme height variance
+   (portraits ~5× taller than landscapes in the same column).
+
+   Justified-rows (Flickr/Google Photos pattern): every row gets a uniform
+   target height (~260px via JS), image widths vary by each image's natural
+   aspect ratio. JS (rp-justified-gallery.js) performs greedy row-packing and
+   sets explicit width/height on each figure and img. CSS here provides:
+     - The flex-wrap container the JS populates
+     - Fallback flex layout if JS fails (figures flow at natural sizes)
+     - Single-column stack on mobile (JS does not run at < 600px)
+
+   Specificity notes:
+   - Gutenberg injects inline <style> rules for figure.wp-block-image:
+       display:flex; width:calc(50% - gap/2)
+     Both are inline stylesheet origin, so !important wins.
+   - JS sets fig.style.* (inline style), which is highest specificity; the CSS
+     here provides the flex container and per-figure defaults the JS builds on.
+   - WP Core lightbox attaches click listeners to the <a>/<img> inside each
+     figure; neither JS nor CSS alters the DOM hierarchy, so lightbox targets
+     remain intact.
+   - The 75vh max-height rule (v1.5.35) already excludes .wp-block-gallery
+     .wp-block-image images, so no conflict.
+   ============================================================================ */
+
+/* --- Desktop + Tablet: 2-column responsive grid (>= 600px) ----------------
+   v1.5.45 — replaces v1.5.41 justified-rows.
+
+   Justified-rows (Flickr/Google Photos) packs mixed-aspect images at uniform
+   row height with varying widths per image — magazine-feel grid that works
+   beautifully for photo LIBRARIES where you scan many shots without captions.
+   For photo ESSAYS with narrative captions it's wrong: portraits squeeze to
+   ~120-250px wide, captions wrap to 4-6 unreadable lines underneath.
+
+   2-column responsive is the industry-standard photo-essay layout (NYT Lens,
+   The Atlantic In Focus, Substack photo essays). Every image gets the same
+   ~50% column width, every caption gets the same readable width. Portraits
+   render TALLER than landscapes (proportional to aspect ratio at 50% column
+   width) but become prominent rather than squeezed. The rp-justified-gallery
+   JS is no longer enqueued (functions.php v1.5.45). The override !important
+   flags on figure / img defeat any leftover inline-style residue. */
+@media (min-width: 600px) {
+  .rp-visit-gallery.wp-block-gallery.has-nested-images {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 28px 16px;              /* row-gap larger than column-gap for caption breathing */
+    column-count: auto;          /* kill any masonry leftover */
+    align-items: start;          /* short captions don't stretch their figure */
+  }
+
+  .rp-visit-gallery.wp-block-gallery figure.wp-block-image {
+    display: flex !important;
+    flex-direction: column;
+    margin: 0 !important;
+    width: 100% !important;      /* override any JS-set inline width */
+    break-inside: auto;
+  }
+
+  /* v1.5.46 — uniform 4:3 aspect crop on all gallery images. Portraits get
+     cropped top + bottom (more than 20% in practice — landscape-orientation
+     slots can't fit portrait natural aspect without aggressive crop), but
+     row heights become uniform across the entire gallery. object-position
+     30% from top biases the visible window upward so subject heads stay
+     in frame on portraits with a clear subject. */
+  .rp-visit-gallery.wp-block-gallery figure.wp-block-image img {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 4 / 3 !important;
+    object-fit: cover !important;
+    object-position: center 30% !important;
+    display: block;
+    margin: 0;
+  }
+}
+
+/* v1.5.47 — visit-gallery captions: caption-overlay pattern (revert from v1.5.44).
+
+   Now that v1.5.46 standardizes every gallery image to a uniform 4:3 crop, the
+   bottom-overlay caption pattern works cleanly — captions sit on the bottom
+   edge of the cropped landscape-orientation image with a dark gradient fade
+   behind for legibility. This is the editorial photo-essay overlay pattern.
+
+   WP Core's default gradient (0deg, rgba(0,0,0,0.4), rgba(0,0,0,0)) is too
+   light over photos with varied bottom-edge content (bright skies, dappled
+   stone, mannequin uniforms). Strengthen it: deeper opacity floor (0.85), and
+   ramp from transparent at the top of the caption area through a soft 40%-mid
+   stop down to opaque-ish at the bottom. Re-anchor the text to left-align and
+   slightly larger size (0.9em vs WP Core's 13px) for prose-style captions.
+
+   The position:absolute bottom:0 left:0 right:0 + WP Core ::before backdrop
+   scrim remain in effect via WP Core defaults — we no longer override them. */
+.rp-visit-gallery.wp-block-gallery figure.wp-block-image figcaption {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.45) 45%,
+    rgba(0, 0, 0, 0.85) 100%
+  ) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
+  padding: 2.2em 1em 0.9em !important;   /* tall top padding so the gradient ramp is visible */
+  text-align: left !important;
+  font-size: 0.9em !important;
+  line-height: 1.4 !important;
+}
+
+/* v1.5.42 — lightbox caption bar (injected by rp-lightbox-captions.js).
+   backdrop-filter is banned site-wide (DESIGN.md §227) — solid rgba background
+   provides sufficient legibility without creating a fixed-position containing block. */
+.wp-lightbox-overlay .rp-lightbox-caption {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: min(800px, 90vw);
+  padding: 12px 20px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.5;
+  border-radius: 4px;
+  text-align: center;
+  z-index: 100000010; /* above .wp-lightbox-overlay's scrim + image */
+  pointer-events: none;
+}
+
+/* --- Mobile: single column stack, full width (< 600px) -------------------- */
+@media (max-width: 599px) {
+  .rp-visit-gallery.wp-block-gallery.has-nested-images {
+    display: flex !important;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .rp-visit-gallery.wp-block-gallery figure.wp-block-image {
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .rp-visit-gallery.wp-block-gallery figure.wp-block-image img {
+    width: 100% !important;
+    height: auto !important;
+  }
+}
+
+/* ============================================================================
+   v1.5.48 — Float-L / Float-R inbody images on day-trip-guide post bodies.
+   Targets wp:image blocks that are NOT inside .rp-visit-gallery (those use
+   their own grid + overlay-caption pattern). Editorial magazine feel,
+   generous margin opposite the float side, paragraph text wraps naturally.
+   Mobile <768px collapses every float to full width.
+
+   v1.5.64 — orientation-aware widths via CSS classes set by block-writer:
+     .is-landscape-float  -- width >= height: 2/3 of body width (66.67%)
+     .is-portrait-float   -- height > width:  1/3 of body width (33.33%)
+   Default when neither class is present: landscape (66.67%). Legacy posts
+   without classes automatically widen from the old 45% to 67%.
+
+   Pure CSS cannot compare an image's intrinsic width vs. height at render
+   time, so orientation detection is class-based. The block-writer reads
+   wp_get_attachment_metadata dimensions and adds the appropriate class.
+
+   Scope: .entry-content only -- header logos, archive thumbnails, related-posts
+   strips, and comment-author avatars are untouched.
+   ============================================================================ */
+
+/* v1.5.49 -- beef up !important on float margins so they actually win against
+   WP Core's layout-flex inline styles + parent theme's !important. Cancel the
+   alignleft/alignright negative escape margin that WP applies for breaking out
+   of the constrained content column -- we WANT floats to stay INSIDE the prose
+   column so they visually align with the paragraph text on the un-floated side. */
+/* v1.5.50 -- push float-L into the prose column gutter (margin-left was 0 in
+   v1.5.49; figure sat at wrapper outer edge while paragraph was 23px inset
+   because .has-global-padding applies on the wrapper, and WP's alignleft
+   escape pattern overrides it). Use the same root padding variable so floats
+   land at the same x as paragraph text on their non-wrapped side. */
+/* v1.5.62 -- increased margin-bottom from 1rem to 6.5rem on both float
+   directions. Root cause: when a float (image + caption) extends below the
+   last wrapping paragraph in a section, the following H2 has clear:both
+   applied, which uses the float bottom as the clearance boundary. The H2's
+   margin-top is computed from the paragraph bottom (which may be 60-100px
+   ABOVE the float bottom), so the H2 lands only marginally below the float
+   tip. Previously only 23px gap was observed (Bacharach post, Wernerkapelle
+   float) vs. the 101px text-to-H2 baseline.
+
+   The correct margin-bottom must be >= the H2's margin-top (3.6em, ~101px at
+   body font size 28px) so that even in the worst case -- paragraph text ends
+   far above the float -- the clearance-adjusted H2 still lands at least
+   101px below the float edge. 6.5rem (~104px) achieves this.
+
+   Text-ends-section case is unaffected: when the paragraph extends below the
+   float, no clearance fires, and the normal H2 margin-top of 101px applies.
+   Prose-wraps-around-float case is also unaffected: the extra margin-bottom
+   only creates empty space below the float if no text runs past it. */
+
+/* Landscape default: 2/3 body width (66.67%). Applies to all floats WITHOUT
+   .is-portrait-float, including legacy posts that have no orientation class. */
+.entry-content figure.wp-block-image.alignleft:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+.rp-single-content figure.wp-block-image.alignleft:not(.rp-visit-gallery figure):not(.rp-photo-reference) {
+  float: left !important;
+  width: 66.67% !important;
+  max-width: 66.67% !important;
+  margin-left: var(--wp--style--root--padding-left, 24px) !important;  /* align with paragraph left edge */
+  margin-right: 1.5rem !important;
+  margin-top: 0.4rem !important;
+  margin-bottom: 6.5rem !important;  /* v1.5.62: was 1rem; see comment above */
+}
+
+.entry-content figure.wp-block-image.alignright:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+.rp-single-content figure.wp-block-image.alignright:not(.rp-visit-gallery figure):not(.rp-photo-reference) {
+  float: right !important;
+  width: 66.67% !important;
+  max-width: 66.67% !important;
+  margin-right: var(--wp--style--root--padding-right, 24px) !important;  /* align with paragraph right edge */
+  margin-left: 1.5rem !important;
+  margin-top: 0.4rem !important;
+  margin-bottom: 6.5rem !important;  /* v1.5.62: was 1rem; see comment above */
+}
+
+/* Portrait override: 1/3 body width (33.33%). Specificity (0,6,2) beats the
+   landscape default at (0,5,2) because .is-portrait-float adds one class. */
+.entry-content figure.wp-block-image.alignleft.is-portrait-float:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+.entry-content figure.wp-block-image.alignright.is-portrait-float:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+.rp-single-content figure.wp-block-image.alignleft.is-portrait-float:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+.rp-single-content figure.wp-block-image.alignright.is-portrait-float:not(.rp-visit-gallery figure):not(.rp-photo-reference) {
+  width: 33.33% !important;
+  max-width: 33.33% !important;
+}
+
+/* Clearfix the H2 / H3 / blockquote / hr that follow a floated image. Without
+   this, a short paragraph after a float lets the float bleed into the next
+   section. */
+.entry-content h2,
+.entry-content h3,
+.entry-content blockquote,
+.entry-content hr,
+.entry-content .wp-block-separator {
+  clear: both;
+}
+
+/* Mobile: floats collapse to full-width. WP Core's default already gives
+   alignleft / alignright a center treatment on narrow screens but we want
+   true full-width to keep the prose flow predictable.
+   v1.5.61 — specificity fix: the desktop float rules carry :not() pseudo-classes
+   that give them specificity (0,5,2). A plain `.entry-content figure.wp-block-image.alignleft`
+   only reaches (0,3,1), so the !important in the mobile rule lost to the !important
+   in the higher-specificity desktop rule. Mirror the :not() exclusions here so this
+   rule reaches the same specificity and wins inside the media query.
+   v1.5.64 — these base selectors already capture .is-portrait-float and
+   .is-landscape-float figures (those classes are not in the :not() chain),
+   so both orientation variants collapse to 100% on mobile without additional
+   selectors. The portrait override block at (0,6,2) is desktop-only; inside
+   this media query the base selectors at (0,5,2) are sufficient because no
+   desktop portrait rule competes here. */
+@media (max-width: 767px) {
+  /* Base selectors at (0,5,2) -- covers landscape floats + legacy floats without orientation class. */
+  .entry-content figure.wp-block-image.alignleft:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+  .entry-content figure.wp-block-image.alignright:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+  .rp-single-content figure.wp-block-image.alignleft:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+  .rp-single-content figure.wp-block-image.alignright:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+  /* Portrait selectors at (0,6,2) -- must also appear here to beat the desktop portrait override
+     at (0,6,2) that lives outside the media query. Inside a media query, same-specificity rules
+     written later in the cascade win. These four selectors mirror the desktop portrait block. */
+  .entry-content figure.wp-block-image.alignleft.is-portrait-float:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+  .entry-content figure.wp-block-image.alignright.is-portrait-float:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+  .rp-single-content figure.wp-block-image.alignleft.is-portrait-float:not(.rp-visit-gallery figure):not(.rp-photo-reference),
+  .rp-single-content figure.wp-block-image.alignright.is-portrait-float:not(.rp-visit-gallery figure):not(.rp-photo-reference) {
+    float: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 1.5rem 0 !important;
+  }
+}
+
+/* ============================================================================
+   v1.5.48 — Inbody wp:image captions render as italic below the image.
+   Scope: figure.wp-block-image figcaption OUTSIDE .rp-visit-gallery. The
+   gallery has its own overlay caption pattern (v1.5.47).
+
+   The .rp-photo-reference class (AI-reference image during pre-visit period)
+   also gets the italic caption treatment — same shape as a real inbody photo,
+   just with the reference-image alt suffix already in the alt text.
+   ============================================================================ */
+
+.entry-content figure.wp-block-image:not(.rp-visit-gallery figure) figcaption,
+.entry-content figure.wp-block-image:not(.rp-visit-gallery figure) .wp-element-caption,
+.rp-single-content figure.wp-block-image:not(.rp-visit-gallery figure) figcaption,
+.rp-single-content figure.wp-block-image:not(.rp-visit-gallery figure) .wp-element-caption {
+  display: block !important;
+  position: static !important;       /* belt + suspenders against WP Core's overlay default */
+  background: none !important;
+  color: var(--rp-text-secondary, var(--rp-text)) !important;  /* v1.5.50 — text-muted (#615D59) is 3.5:1 vs canvas, fails AA. Use text-secondary for ≥4.5:1. */
+  text-shadow: none !important;
+  text-align: center !important;
+  padding: 0 !important;
+  margin: 0.6rem 0 0 0 !important;
+  font-size: 0.85em !important;
+  font-style: italic !important;
+  line-height: 1.45 !important;
+  opacity: 1 !important;             /* v1.5.49 — was 0.85; combined with dark color = invisible */
+}
+
+/* ============================================================================
+   v1.5.54 — cap inbody image natural height at 75% viewport height.
+   Prevents portrait-orientation source images from rendering at ~2600px tall
+   at alignwide width and dominating the page. Landscape images unaffected.
+   .rp-visit-gallery handled separately via its own 4:3 aspect-ratio rule. */
+.entry-content figure.wp-block-image:not(.rp-visit-gallery figure) img,
+.rp-single-content figure.wp-block-image:not(.rp-visit-gallery figure) img {
+  max-height: 75vh !important;
+  max-width: 100% !important;
+  width: auto !important;
+  height: auto !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  display: block !important;
+}
+
+/* ============================================================================
+   v1.5.55 — column-nested images escape the v1.5.54 75vh cap.
+   When a wp:image lives inside a wp:column / wp:columns layout, it's
+   intentionally constrained by the column width and meant to fill its slot;
+   the viewport cap fights the layout. Restore natural sizing inside columns. */
+.entry-content .wp-block-columns figure.wp-block-image img,
+.rp-single-content .wp-block-columns figure.wp-block-image img {
+  max-height: none !important;
+  width: 100% !important;
+  height: auto !important;
+}
+
+/* ============================================================================
+   v1.5.56 — .rp-pastry-grid: 3-card asymmetric CSS Grid (NOT wp:columns).
+   Wp:columns can't solve this layout because the LEFT image's natural height
+   pushes its column to grow, defeating the "match the right column" goal.
+   Native CSS Grid with row sizing solves it: the matcha grid item spans
+   both rows on the left; pastries fill the 2 cells on the right. Row heights
+   are intrinsic to the pastry cells, so the matcha auto-crops via
+   object-fit:cover to fill the combined height.
+
+   Markup is wp:html (not wp:columns) so we control the structure precisely.
+
+   Used first for 365 Rebert pastries (matcha left, Mont-Blanc + raspberry
+   tartlet stacked right). */
+.rp-pastry-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;  /* rows sized by pastry natural aspect */
+  gap: 16px;
+  margin: 1.6em 0;
+}
+
+/* v1.5.59 — matcha (left, spanning 2 rows) absolute-positions its image so it
+   contributes ZERO intrinsic height to row sizing. The 2 landscape pastry cells
+   on the right size each row to their natural aspect; matcha then fills the
+   spanning cell via object-fit:cover (vertical crop on the portrait source).
+   v1.5.58 aspect-ratio:16/9 on pastry cells back-pressured the grid columns
+   and broke the 1fr 1fr split — abandoned. */
+.rp-pastry-grid > .rp-pastry-matcha {
+  position: relative;
+  overflow: hidden;
+  display: block;  /* override v1.5.57 flex-column on matcha */
+}
+
+.rp-pastry-grid > .rp-pastry-matcha > img {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center 30% !important;
+  min-height: 0;
+}
+
+.rp-pastry-grid > .rp-pastry-matcha > figcaption {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.78) 100%);
+  color: #fff;
+  padding: 1.8em 0.9em 0.7em;
+  font-style: italic;
+  font-size: 0.85em;
+  line-height: 1.4;
+  margin: 0;
+  text-align: left;
+}
+
+.rp-pastry-grid > .rp-pastry-matcha {
+  grid-column: 1;
+  grid-row: 1 / 3;  /* span both rows on the left */
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rp-pastry-grid > .rp-pastry-1 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rp-pastry-grid > .rp-pastry-2 {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rp-pastry-grid > figure > img {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  min-height: 0;
+  display: block;
+  margin: 0;
+}
+
+.rp-pastry-grid > figure > figcaption {
+  display: block;
+  color: var(--rp-text-secondary, var(--rp-text));
+  font-size: 0.85em;
+  font-style: italic;
+  line-height: 1.45;
+  margin-top: 0.5rem;
+  text-align: center;
+  opacity: 1;
+}
+
+@media (max-width: 767px) {
+  /* Mobile: collapse to single-column stack */
+  .rp-pastry-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  .rp-pastry-grid > .rp-pastry-matcha {
+    grid-column: 1; grid-row: 1;
+  }
+  .rp-pastry-grid > .rp-pastry-1 {
+    grid-column: 1; grid-row: 2;
+  }
+  .rp-pastry-grid > .rp-pastry-2 {
+    grid-column: 1; grid-row: 3;
+  }
+}
+
+/* ============================================================
+   v1.5.60 — .rp-byline-portrait: float-left author headshot on the About page.
+   First introduced with real Ryan-at-Kaiserpfalz photo (att 595) replacing
+   the earlier AI portrait. Sized 240px on desktop so the bio paragraph wraps;
+   collapses to centered 200px stack on mobile (<600px).
+   ============================================================ */
+.entry-content figure.wp-block-image.rp-byline-portrait,
+.rp-single-content figure.wp-block-image.rp-byline-portrait {
+  max-width: 240px;
+  margin: 0.25rem 1.5rem 1rem 0;
+}
+.entry-content figure.wp-block-image.rp-byline-portrait img,
+.rp-single-content figure.wp-block-image.rp-byline-portrait img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 4px;
+  max-height: none !important;  /* override v1.5.54 75vh cap; portrait sized by container */
+}
+@media (max-width: 600px) {
+  .entry-content figure.wp-block-image.rp-byline-portrait,
+  .rp-single-content figure.wp-block-image.rp-byline-portrait {
+    float: none;
+    margin: 0 auto 1.25rem auto;
+    max-width: 200px;
+  }
+}
+
+/* ============================================================
+   v1.5.68 — .rp-byline-columns: 2-up author-card masthead on About
+   page. Replaces the legacy single-column float-left layout for
+   "Who is writing." Each card stacks a portrait, a name, a mono
+   role kicker, and the bio paragraph. Mobile collapses to single
+   column via the wp:columns block's own breakpoint (<782px).
+   ============================================================ */
+.rp-byline-columns {
+  gap: 3rem;
+  margin-top: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+.rp-byline-columns .wp-block-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.entry-content figure.wp-block-image.rp-byline-card-portrait,
+.rp-single-content figure.wp-block-image.rp-byline-card-portrait {
+  margin: 0 0 1.25rem 0;
+  max-width: 240px;
+  width: 100%;
+}
+.entry-content figure.wp-block-image.rp-byline-card-portrait img,
+.rp-single-content figure.wp-block-image.rp-byline-card-portrait img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 4px;
+  max-height: none !important;
+}
+.rp-byline-card-name {
+  margin: 0 0 0.35rem 0 !important;
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.rp-byline-card-role {
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--rp-text-muted);
+  margin: 0 0 1rem 0 !important;
+}
+@media (max-width: 781px) {
+  .rp-byline-columns {
+    gap: 2.5rem;
+  }
+}

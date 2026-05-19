@@ -1,0 +1,36 @@
+<!-- wp:template-part {"slug":"header","tagName":"header","className":"site-header"} /-->
+
+<!-- ========================================================================
+     Seasonal-edition homepage shell.
+     The editorial body (hero / dispatch / featured / photo-essay / nav strip /
+     recent) is loaded from parts/editions/<slug>.html via the
+     edublock-pro-child/edition dynamic block. Active edition is set in the
+     wp_options key 'rp_active_edition'. Swap editions via:
+       wp option update rp_active_edition <new-slug>
+     See functions.php for the render callback.
+     See memory: project_rpbush_homepage_ia_seasonal_long_scroll
+     ======================================================================== -->
+
+<!-- wp:edublock-pro-child/edition /-->
+
+<!-- Voice & register strip ============================================== -->
+<!-- wp:group {"align":"full","tagName":"div","style":{"spacing":{"padding":{"top":"0","bottom":"0","right":"0","left":"0"}}},"backgroundColor":"canvas","layout":{"type":"constrained"}} -->
+<div class="wp-block-group alignfull has-canvas-background-color has-background"><!-- wp:html -->
+<div class="rp-voice-strip">
+  <p class="rp-voice-strip-text">VERIFIED PRIMARY SOURCES · DATED AS-OF MARKERS · NO AGGREGATOR FLUFF</p>
+</div>
+<!-- /wp:html --></div>
+<!-- /wp:group -->
+
+<!-- Connect callout ===================================================== -->
+<!-- wp:group {"align":"full","tagName":"section","style":{"spacing":{"padding":{"top":"0","bottom":"0","right":"0","left":"0"}}},"backgroundColor":"canvas","layout":{"type":"constrained"}} -->
+<section class="wp-block-group alignfull has-canvas-background-color has-background"><!-- wp:html -->
+<div class="rp-connect">
+  <h2 class="rp-connect-heading">Get in touch</h2>
+  <p class="rp-connect-body">Questions about a process I've covered, corrections from your own filing, or a sponsorship that actually fits this audience (KMC, American-in-Germany, Pfalz travel, outdoor gear)? Write me. I read everything; reply speed tracks the household administrative backlog, which is historically substantial.</p>
+  <a href="mailto:ryan@rpbush.com" class="rp-connect-cta">ryan@rpbush.com</a>
+</div>
+<!-- /wp:html --></section>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer","className":"site-footer"} /-->
